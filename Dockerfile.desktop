@@ -1,0 +1,22 @@
+# Build the Bun/PTY layer with the upstream Dockerfile first.
+ARG CLI_IMAGE=lezi-cli:0.179.0
+ARG UI_BASE=lezi-base:02ca1c7
+FROM ${CLI_IMAGE} AS cli
+FROM ${UI_BASE}
+USER root
+COPY --from=cli /usr/local/bin/node /usr/local/bin/node
+COPY --from=cli /usr/local/lib/node_modules/@openai /usr/local/lib/node_modules/@openai
+ENV HOME=/home/app CODEX_HOME=/home/app/.codex CODEX_WEBUI_CWD=/workspace/work \
+    CODEX_WEBUI_REVIEW_ROOT=/workspace HOST=0.0.0.0 PORT=8899 \
+    SHELL=/bin/bash CODEX_WEBUI_NODE=/usr/bin/node
+WORKDIR /app
+COPY --chown=1000:1000 . /app/
+RUN ln -sf ../lib/node_modules/@openai/codex/bin/codex.js /usr/local/bin/codex \
+    && mkdir -p "$CODEX_HOME" /workspace/work /app/tmp \
+    && chown -R 1000:1000 /home/app /workspace /app/public /app/tmp \
+    && chmod 700 /app/tmp \
+    && test -x /usr/bin/node && test -x /bin/bash
+RUN bun install --frozen-lockfile
+USER 1000:1000
+RUN codex --version && bun build public/app.js --target=browser --outfile=public/app.bundle.js
+CMD ["bun","run","start"]

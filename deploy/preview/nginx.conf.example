@@ -1,0 +1,22 @@
+map $http_upgrade $lezi_preview_connection {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 443 ssl;
+    server_name preview.lezi.example.com;
+
+    ssl_certificate /etc/nginx/tls/preview.fullchain.pem;
+    ssl_certificate_key /etc/nginx/tls/preview.key;
+
+    location / {
+        proxy_pass http://codex-lezi:8900;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $lezi_preview_connection;
+        proxy_buffering off;
+        proxy_read_timeout 75s;
+    }
+}

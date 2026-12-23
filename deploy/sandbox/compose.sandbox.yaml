@@ -1,0 +1,10 @@
+# Optional overlay for the Lezi desktop service. Load lezi-bwrap.apparmor on
+# the Docker host and copy this directory alongside the deployment Compose file.
+services:
+  lezi:
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+      - apparmor:lezi-bwrap
+      - seccomp:./sandbox/seccomp.json

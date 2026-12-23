@@ -1,0 +1,4 @@
+FROM node:24-bookworm-slim
+ARG CODEX_VERSION=0.179.0
+RUN npm install -g "@openai/codex@${CODEX_VERSION}" \
+    && codex --version | grep -Fx "codex-cli ${CODEX_VERSION}"

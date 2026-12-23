@@ -1,0 +1,20 @@
+services:
+  lezi:
+    image: ${LEZI_IMAGE:-lezi-desktop:local}
+    pull_policy: never
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${LEZI_PORT:-8899}:8899"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - profile:/home/app/.codex
+      - workspace:/workspace
+      - uploads:/app/tmp
+
+volumes:
+  profile:
+  workspace:
+  uploads:
