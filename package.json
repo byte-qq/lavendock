@@ -20,17 +20,21 @@
     "@playwright/mcp": "0.0.68",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "dompurify": "^3.3.1",
-    "jsdom": "^26.1.0",
-    "katex": "^0.16.22",
+    "dompurify": "^3.5.0",
+    "katex": "^0.18.2",
     "marked": "^16.4.2",
     "monaco-editor": "0.58.0",
     "node-pty": "^1.1.0",
     "tough-cookie": "5.1.2",
-    "ws": "^8.18.3"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@types/ws": "^8.18.1",
-    "playwright": "^1.61.1"
+    "playwright": "^1.61.1",
+    "jsdom": "^27.0.0"
+  },
+  "overrides": {
+    "dompurify": "^3.5.0",
+    "parse5": "^8.1.1"
   }
 }

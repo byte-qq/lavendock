@@ -12,8 +12,8 @@ Do not publish exploitable details in a public issue. Use GitHub's private vulne
 
 Lavendock runs commands and edits files through the local Codex app-server. Treat it as a local developer tool, not as a hardened multi-tenant service.
 
-- Do not expose port `8899` directly to the public Internet.
-- The default listener is `127.0.0.1`. A non-localhost listener requires first-run LAN password setup, `CODEX_WEBUI_PASSWORD`, or `CODEX_WEBUI_ACCESS_TOKEN` before protected HTTP and WebSocket requests are accepted. First-run setup must be completed only on a trusted LAN because the first reachable client can claim it.
+- Keep the release Compose port on loopback. Finish password setup before enabling the [HTTPS proxy](docs/install.en.md#optional-https). Use standard Docker bridge networking and Docker Engine 28 or later for the loopback binding.
+- The default listener when running from source is `127.0.0.1`. The release container listens inside its network namespace and publishes to host loopback. A non-localhost listener requires first-run LAN password setup, `CODEX_WEBUI_PASSWORD`, or `CODEX_WEBUI_ACCESS_TOKEN` before protected HTTP and WebSocket requests are accepted. First-run setup must be completed only on a trusted LAN because the first reachable client can claim it.
 - Managed LAN passwords are stored only as a salted `scrypt` credential. Browser sessions use signed `HttpOnly`, `SameSite=Strict` cookies; `CODEX_WEBUI_ACCESS_TOKEN` remains the Basic/Bearer compatibility path for non-browser clients.
 - Browser WebSocket RPC is allowlisted and cannot invoke app-server filesystem, configuration, or account methods.
 - Static files are allowlisted, canonicalized, and symbolic links are never served.

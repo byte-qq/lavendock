@@ -15,6 +15,8 @@ Compose создаёт собственные тома для профиля Cod
 
 Для вложенной песочницы Codex на поддерживаемом Linux см. [профили Docker](../deploy/sandbox/README.md).
 
+Compose по умолчанию открывает порт на loopback. Для этой схемы используй Docker Engine 28 или новее и задай пароль Lavendock до настройки прокси. [Документация Docker о публикации портов](https://docs.docker.com/engine/network/port-publishing/#publishing-ports)
+
 ## HTTPS по желанию
 
 Для доступа по имени хоста запусти Nginx на том же сервере, что и Docker. Оставь порт из Compose на loopback. Задай пароль Lavendock локально перед открытием доступа через прокси.

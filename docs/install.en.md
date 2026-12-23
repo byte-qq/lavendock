@@ -15,6 +15,8 @@ Compose creates dedicated volumes for the Codex profile, projects, and uploads. 
 
 See the [Docker profiles](../deploy/sandbox/README.md) for running the nested Codex sandbox on supported Linux hosts.
 
+Compose uses a loopback port by default. Use Docker Engine 28 or later for this setup and set the Lavendock password before configuring a proxy. [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/#publishing-ports)
+
 ## Optional HTTPS
 
 For access through a hostname, run Nginx on the Docker host. Keep the Compose port bound to loopback. Set the Lavendock password locally before opening access through the proxy.

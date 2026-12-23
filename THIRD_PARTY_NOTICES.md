@@ -23,3 +23,11 @@ OpenAI, Codex, and related marks are trademarks of their respective owners. This
 ## Monaco Editor
 
 Monaco Editor is copyright Microsoft Corporation and distributed under the MIT license. The pinned npm package includes its license and third-party notices, which are served at `/workspace-editor/LICENSE` and `/workspace-editor/ThirdPartyNotices.txt`.
+
+## Browser libraries
+
+The browser bundles include [DOMPurify](licenses/browser/dompurify.txt) under Apache-2.0,
+[KaTeX](licenses/browser/katex.txt), [Marked](licenses/browser/marked.md),
+[xterm.js](licenses/browser/xterm.txt), the [xterm.js fit add-on](licenses/browser/xterm-addon-fit.txt),
+and [@vscode/diff](licenses/browser/vscode-diff.txt). The linked files preserve the license terms
+and notices from the npm distributions. See `bun.lock` for the versions used to build the bundles.

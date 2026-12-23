@@ -3,6 +3,7 @@ import { artifact, launchOptions } from './browser-runtime.mjs';
 
 function installFailingBridge(page, mode) {
   return page.addInitScript((failureMode) => {
+    if (window === window.top) localStorage.setItem('codex-webui-locale', 'en');
     const NativeWebSocket = globalThis.WebSocket;
     function FailingBridgeWebSocket(url, protocols) {
       if (new URL(String(url), location.href).pathname !== '/ws') {
