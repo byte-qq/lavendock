@@ -4,7 +4,7 @@
 
 Lavendock is a self-hosted web interface for Codex CLI. Open Codex chats from a desktop or phone browser and work with the files, Git changes, and terminals on the machine running Lavendock.
 
-[Русский](README.ru.md) · [简体中文](README-zh.md) · [Installation](docs/install.en.md) · [Roadmap](ROADMAP.md)
+[Русский](README.ru.md) · [简体中文](README-zh.md) · [Installation](docs/install.en.md)
 
 ![Lavendock showing a demo conversation and its Git diff](docs/assets/overview.png)
 

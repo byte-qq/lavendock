@@ -4,7 +4,7 @@
 
 Lavendock — веб-интерфейс для Codex CLI на своём сервере. Открывай чаты Codex с компьютера или телефона, работай с файлами, Git и терминалами на машине, где запущен Lavendock.
 
-[English](README.md) · [简体中文](README-zh.md) · [Установка](docs/install.md) · [Дорожная карта](ROADMAP.md)
+[English](README.md) · [简体中文](README-zh.md) · [Установка](docs/install.md)
 
 ![Lavendock с демонстрационным чатом и изменениями в Git](docs/assets/overview.png)
 
