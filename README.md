@@ -10,10 +10,13 @@ Lavendock is a self-hosted web interface for Codex CLI. Open Codex chats from a 
 
 ## Features
 
-- Codex chats with streaming responses, conversation history, model selection, and approval prompts
-- Project tree, file editor, Git diff review, and integrated terminals
-- Side-task panel and support for `/goal`
-- Markdown, math, and generated images in chat
+- **Codex conversations.** Watch responses and command output as they arrive, reopen chat history, and search or pin chats grouped by project. Choose a model and reasoning effort, attach images, and read Markdown, code, math, and generated images in the conversation.
+- **Control a running task.** Queue a follow-up for later or use **Send now** to add it to the active turn. Answer interactive questions by choosing an option or typing a reply. Review command and file-change approval requests, and see context usage in the composer.
+- **Goals, agent tasks, and scheduling.** Use `/goal` to set, pause, or resume a conversation goal. Start independent tasks in parallel and track delegated agents, statuses, and pending approvals in the task panel. Schedule one-off or daily runs with a project, prompt, and model.
+- **Project files and terminals.** Browse and search your server-side project, edit text files in the side panel, and compare edits against the saved version. Upload or download files and folders, move items, and use integrated terminals to run commands in the project.
+- **Git and change review.** Review an agent’s diff and open the affected files from it. The Git panel shows staged and unstaged diffs separately and supports local branches, staging, commits, fast-forward pulls, and pushes with destination confirmation.
+- **App previews and agent browser.** With [preview configured](.env.example), open an app served from an allowed port on the host. With [Agent Chromium configured](deploy/chromium/README.md), follow the browser that Codex controls through Playwright MCP.
+- **Settings and access.** Adjust agent profiles, edit `AGENTS.md` and `config.toml`, and work from a desktop or phone browser. The [installation guide](docs/install.en.md) covers password setup and remote access through an SSH tunnel or HTTPS proxy.
 
 ## Install
 
