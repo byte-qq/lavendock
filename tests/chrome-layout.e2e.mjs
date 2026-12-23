@@ -132,8 +132,9 @@ await usagePage.routeWebSocket('**/ws',socket=>{
   socket.send(JSON.stringify({type:'bridge/status',status:'connected'}));
 });
 await usagePage.goto(baseUrl);
-await usagePage.locator('#sidebarUsage').waitFor({state:'visible'});
-const usage=await usagePage.locator('#sidebarUsage .sidebar-usage-value').allTextContents();
+const usageRows=usagePage.locator('#sidebar .lx-limit b');
+await usageRows.nth(1).waitFor({state:'visible'});
+const usage=await usageRows.allTextContents();
 await browser.close();
 if(JSON.stringify(usage)!==JSON.stringify(['29%','83%']))throw new Error(`Expected remaining account usage, got ${JSON.stringify(usage)}`);
 
