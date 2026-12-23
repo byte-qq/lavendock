@@ -23,7 +23,7 @@ globalThis.__codexWebuiI18n=i18n;
 globalThis.__codexWebuiDomI18n=globalThis.__codexWebuiDomI18n||createDomI18n(i18n);
 const t=(message,values)=>i18n.t(message,values);
 const state = { ws:null, events:null, transport:'connecting', wsFallbackTimer:null, rpcId:1, pending:new Map(), threads:[], active:null, models:[], selectedModel:'', workspaceContext:null, projectless:false, composerMode:'local', planMode:false, permissionMode:localStorage.getItem('codex-webui-permission-mode')||'default', permissionProfiles:[], permissionVisibility:{autoReview:true,fullAccess:localStorage.getItem('codex-webui-permission-full-access')!=='false'}, goalMode:false, backgroundAgentsVisible:false, cloudStartingState:null, placeholderText:null, composerMentions:[], composerImages:[], turnWindow:null, tokenUsage:new Map(), items:new Map(), turns:new Map(), activities:new Map(), activityItems:new Map(), sideTasks:new Map(), dividers:new Map(), changes:new Map(), requestCards:new Map(), turnDiffs:new Map(), activeReview:null, account:null, connected:false, config:{home:'',defaultCwd:'',projectless:false} };
-const desk=desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts,syncModelLabel,toast});
+const desk=desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts,syncModelLabel,toast,i18n});
 let folderBrowse={path:'~',parent:null,selected:null};
 const reviewPreferences=createReviewPreferences(JSON.parse(localStorage.getItem('codex-webui-review-preferences')||'{}'));
 let reviewPatchState='undo';
@@ -168,7 +168,7 @@ async function loadInitial(refreshAccount=false){
         renderModels();desk.restore();
       }).finally(()=>{finishModels();if(!state.models.length)syncModelLabel()}),
       loadPermissionProfiles(),
-      desk.syncPreferences().catch(()=>toast('Не удалось синхронизировать настройки чатов'))
+      desk.syncPreferences().catch(()=>toast('Could not sync chat preferences'))
     ]);
   }catch(e){if(!e?.silentTransportSwitch)toast(e.message);}
 }
@@ -205,13 +205,13 @@ function renderAccountUsage(){
     button.disabled=usageBusy;
     button.onclick=loadAccountUsage;
     const message=block.querySelector('small');
-    message.textContent=usageError?(windows.length?'Данные устарели':'Не удалось получить лимиты'):windows.length?'':usageBusy?'Загрузка…':'Нет данных о лимитах';
+    message.textContent=usageError?(windows.length?'Usage data is out of date':'Could not load usage limits'):windows.length?'':usageBusy?'Loading…':'No usage data yet';
     message.hidden=!message.textContent;
     const rows=block.querySelector('.lx-limits');
     rows.replaceChildren();
     for(const w of windows){
       const mins=w.windowDurationMins;
-      const label=mins===300?t('5 hours'):mins===10080?t('Weekly'):mins?mins+' мин':t('Usage');
+      const label=mins===300?t('5 hours'):mins===10080?t('Weekly'):mins?t('{minutes} min',{minutes:mins}):t('Usage');
       const remaining=Math.max(0,Math.min(100,100-w.usedPercent));
       const row=document.createElement('div');
       row.className='lx-limit';
@@ -228,7 +228,7 @@ function renderAccountUsage(){
           const opts={hour:'2-digit',minute:'2-digit'};
           if(date.toDateString()!==new Date().toDateString())Object.assign(opts,{month:'short',day:'numeric'});
           time.textContent='↻ '+date.toLocaleString(document.documentElement.lang,opts);
-          time.title='Сброс лимита · '+date.toLocaleString();
+          time.title=t('Limit resets · {time}',{time:date.toLocaleString(i18n.locale)});
         }
       }
       rows.append(row);
@@ -255,7 +255,7 @@ const settingsPageAliases={general:'general-settings',account:'profile',keyboard
 const settingsPages={
   'general-settings':{title:'General'},appearance:{title:'Appearance'},tools:{title:'Tools'},agent:{title:'Configuration'},profile:{title:'Profile'},'keyboard-shortcuts':{title:'Keyboard shortcuts'},
   'plugins-settings':{title:'Plugins',rows:[['Installed plugins','None'],['Plugin sources','Not configured']]},'browser-use':{title:'Browser',rows:[['Browser access','Not configured'],['Network access','Inherited from permissions']]},'computer-use':{title:'Computer use',rows:[['Computer use','Not configured']]},
-  schedule:{title:'Расписание'},'cloud-settings':{title:'Cloud preferences',rows:[['Diff view','Unified'],['Branch format','Default']]},'cloud-environments':{title:'Cloud environments',rows:[['Environments','None']]},'code-review':{title:'Code review',rows:[['Review instructions','Not configured']]},'git-settings':{title:'Git',rows:[['Git integration','System default']]},'hooks-settings':{title:'Hooks',rows:[['Configured hooks','None']]},worktrees:{title:'Worktrees',rows:[['Worktree behavior','Default']]},'data-controls':{title:'Archived chats',rows:[['Archived chats','None']]},
+  schedule:{title:'Schedule'},'cloud-settings':{title:'Cloud preferences',rows:[['Diff view','Unified'],['Branch format','Default']]},'cloud-environments':{title:'Cloud environments',rows:[['Environments','None']]},'code-review':{title:'Code review',rows:[['Review instructions','Not configured']]},'git-settings':{title:'Git',rows:[['Git integration','System default']]},'hooks-settings':{title:'Hooks',rows:[['Configured hooks','None']]},worktrees:{title:'Worktrees',rows:[['Worktree behavior','Default']]},'data-controls':{title:'Archived chats',rows:[['Archived chats','None']]},
 };
 function normalizeSettingsPage(page='general-settings'){if(!document.querySelector('[data-settings-page="'+CSS.escape(settingsPageAliases[page]||page)+'"]'))return 'general-settings';const candidate=settingsPageAliases[page]||page;return settingsPages[candidate]?candidate:'general-settings'}
 function settingsRoutePage(pathname=location.pathname){const match=pathname.match(/^\/settings(?:\/([^/]+))?\/?$/);return match?normalizeSettingsPage(match[1]||'general-settings'):null}
@@ -362,7 +362,7 @@ function startNewTask(){
 }
 function useSelectedFolder(){if(!folderBrowse.selected)return;setWorkspace(folderBrowse.selected);$('#folderDialog').close();startNewTask()}
 function useProjectless(){setProjectless();$('#folderDialog').close();startNewTask()}
-function titleOf(t){return (t.name||t.preview||'Без названия').replace(/\s+/g,' ').trim().slice(0,110)}
+function titleOf(thread){return (thread.name||thread.preview||t('Untitled')).replace(/\s+/g,' ').trim().slice(0,110)}
 function shortPath(path=''){const home=state.config.home;return home&&path.startsWith(home)?'~'+path.slice(home.length):path}
 function withSidebarProject(thread){
   if(!thread.projectId&&(thread.projectless||thread.workspaceKind==='projectless'))return {...thread,sidebarProject:undefined};
@@ -441,9 +441,9 @@ function renderThreads(){
   const rowId=focused?.closest('.thread-item')?.dataset.id,wasDelete=focused?.classList.contains('thread-delete');
   const groupKey=focused?.closest('.sidebar-project-row')?.parentElement?.dataset.project;
   list.innerHTML='';
-  for(const thread of desk.threads(q)){if(q&&!thread.matched&&!titleOf(thread).toLowerCase().includes(q)&&!thread.cwd?.toLowerCase().includes(q)&&!thread.sidebarProject?.name?.toLowerCase().includes(q))continue;const key=desk.pins.has(thread.id)?'__pins__':sidebarProjectKey(thread),group=groups.get(key)||{key,name:key==='__pins__'?'Закреплённые':thread.sidebarProject?.name,threads:[],recency:0};group.threads.push(thread);group.recency=Math.max(group.recency,Number(thread.recencyAt||thread.updatedAt)||0);groups.set(key,group)}
+  for(const thread of desk.threads(q)){if(q&&!thread.matched&&!titleOf(thread).toLowerCase().includes(q)&&!thread.cwd?.toLowerCase().includes(q)&&!thread.sidebarProject?.name?.toLowerCase().includes(q))continue;const key=desk.pins.has(thread.id)?'__pins__':sidebarProjectKey(thread),group=groups.get(key)||{key,name:key==='__pins__'?t('Pinned'):thread.sidebarProject?.name,threads:[],recency:0};group.threads.push(thread);group.recency=Math.max(group.recency,Number(thread.recencyAt||thread.updatedAt)||0);groups.set(key,group)}
   const currentKey=currentSidebarProjectKey(),ordered=[...groups.values()].sort((a,b)=>(a.key==='__pins__'?-1:b.key==='__pins__'?1:a.key===currentKey?-1:b.key===currentKey?1:b.recency-a.recency));
-  for(const group of ordered){const containsActive=group.threads.some(thread=>thread.id===state.active?.id),expanded=Boolean(q)||(Object.hasOwn(sidebarProjectExpansion,group.key)?sidebarProjectExpansion[group.key]:containsActive||group.key==='__pins__'||group.key===currentKey),section=document.createElement('section');section.className='sidebar-project-group';section.dataset.project=group.key;const heading=document.createElement('button');heading.type='button';heading.className='sidebar-project-row';heading.setAttribute('aria-expanded',String(expanded));heading.title=group.name||(group.key==='__tasks__'?t('Tasks'):shortPath(group.key));heading.innerHTML=`${codexIcon(group.key==='__tasks__'?'messageSquare':'folderOpen')}<span>${escapeHtml(group.name||sidebarProjectName(group.key))}</span>${codexIcon('chevronRight','sidebar-project-chevron')}`;section.append(heading);const threads=document.createElement('div');threads.className='sidebar-project-threads'+(expanded?' expanded':'');threads.setAttribute('aria-hidden',String(!expanded));threads.style.setProperty('--sidebar-thread-count',String(group.threads.length));heading.onclick=()=>{const next=heading.getAttribute('aria-expanded')!=='true';sidebarProjectExpansion[group.key]=next;saveSidebarProjectExpansion();heading.setAttribute('aria-expanded',String(next));threads.setAttribute('aria-hidden',String(!next));threads.classList.toggle('expanded',next)};for(const thread of group.threads){const row=document.createElement('div');row.className='thread-item'+(state.active?.id===thread.id?' active':'');row.dataset.id=thread.id;row.title=[titleOf(thread),shortPath(thread.cwd)].filter(Boolean).join(' — ');row.setAttribute('role','button');row.tabIndex=0;const name=document.createElement('span');name.className='thread-name';name.textContent=titleOf(thread);if(q&&thread.snippet){const part=document.createElement('small');part.textContent=thread.snippet;name.append(part);row.classList.add('lx-hit');row.title=thread.snippet}const meta=document.createElement('span');meta.className='thread-meta';const time=document.createElement('time');time.textContent=formatAge(thread.recencyAt||thread.updatedAt);meta.append(time);const remove=document.createElement('button');remove.type='button';remove.className='thread-delete';remove.title='Меню чата';remove.setAttribute('aria-label','Меню чата '+titleOf(thread));remove.textContent='•••';remove.onkeydown=event=>event.stopPropagation();remove.onclick=event=>{event.stopPropagation();extra.chat(thread,remove)};const spinner=document.createElement('span');spinner.className='turn-working-spinner thread-working-spinner';spinner.setAttribute('aria-hidden','true');row.append(spinner,name,meta,remove);syncThreadWorkingRow(row,thread.status);const open=()=>{openThread(thread.id,thread)};row.onclick=event=>{if(event.target.closest('.thread-delete'))return;open()};row.onkeydown=event=>{if(event.target.closest('.thread-delete'))return;if(event.key==='Enter'||event.key===' '){event.preventDefault();open()}};threads.append(row)}section.append(threads);list.append(section)}
+  for(const group of ordered){const containsActive=group.threads.some(thread=>thread.id===state.active?.id),expanded=Boolean(q)||(Object.hasOwn(sidebarProjectExpansion,group.key)?sidebarProjectExpansion[group.key]:containsActive||group.key==='__pins__'||group.key===currentKey),section=document.createElement('section');section.className='sidebar-project-group';section.dataset.project=group.key;const heading=document.createElement('button');heading.type='button';heading.className='sidebar-project-row';heading.setAttribute('aria-expanded',String(expanded));heading.title=group.name||(group.key==='__tasks__'?t('Tasks'):shortPath(group.key));heading.innerHTML=`${codexIcon(group.key==='__tasks__'?'messageSquare':'folderOpen')}<span>${escapeHtml(group.name||sidebarProjectName(group.key))}</span>${codexIcon('chevronRight','sidebar-project-chevron')}`;section.append(heading);const threads=document.createElement('div');threads.className='sidebar-project-threads'+(expanded?' expanded':'');threads.setAttribute('aria-hidden',String(!expanded));threads.style.setProperty('--sidebar-thread-count',String(group.threads.length));heading.onclick=()=>{const next=heading.getAttribute('aria-expanded')!=='true';sidebarProjectExpansion[group.key]=next;saveSidebarProjectExpansion();heading.setAttribute('aria-expanded',String(next));threads.setAttribute('aria-hidden',String(!next));threads.classList.toggle('expanded',next)};for(const thread of group.threads){const row=document.createElement('div');row.className='thread-item'+(state.active?.id===thread.id?' active':'');row.dataset.id=thread.id;row.title=[titleOf(thread),shortPath(thread.cwd)].filter(Boolean).join(' — ');row.setAttribute('role','button');row.tabIndex=0;const name=document.createElement('span');name.className='thread-name';name.textContent=titleOf(thread);if(q&&thread.snippet){const part=document.createElement('small');part.textContent=thread.snippet;name.append(part);row.classList.add('lx-hit');row.title=thread.snippet}const meta=document.createElement('span');meta.className='thread-meta';const time=document.createElement('time');time.textContent=formatAge(thread.recencyAt||thread.updatedAt);meta.append(time);const remove=document.createElement('button');remove.type='button';remove.className='thread-delete';remove.title=t('Chat menu');remove.setAttribute('aria-label',t('Chat menu: {title}',{title:titleOf(thread)}));remove.textContent='•••';remove.onkeydown=event=>event.stopPropagation();remove.onclick=event=>{event.stopPropagation();extra.chat(thread,remove)};const spinner=document.createElement('span');spinner.className='turn-working-spinner thread-working-spinner';spinner.setAttribute('aria-hidden','true');row.append(spinner,name,meta,remove);syncThreadWorkingRow(row,thread.status);const open=()=>{openThread(thread.id,thread)};row.onclick=event=>{if(event.target.closest('.thread-delete'))return;open()};row.onkeydown=event=>{if(event.target.closest('.thread-delete'))return;if(event.key==='Enter'||event.key===' '){event.preventDefault();open()}};threads.append(row)}section.append(threads);list.append(section)}
   if(!list.children.length)list.innerHTML='<div class="list-state">No matching tasks</div>';
   // List refresh and the navigation paint replace rows. Keep keyboard focus on its logical target.
   const restore=rowId?list.querySelector(`.thread-item[data-id="${CSS.escape(rowId)}"]${wasDelete?' .thread-delete':''}`):
@@ -859,7 +859,7 @@ function renderTurn(turn,root=$('#conversation'),preserveItems=null){
 function textFromInput(content=[]){return content.filter(x=>x.type==='text').map(x=>x.text).join('\n')}
 async function forkForMessageEdit(turnId,text){
   const source=state.active;
-  if(!source||activeTurnId()||source.status?.type==='active')throw Error('Дождись завершения задачи');
+  if(!source||activeTurnId()||source.status?.type==='active')throw Error('Wait for the task to finish');
   let cursor=null,previous=null,found=false;
   do{
     const page=await historyPage(source.id,cursor);
@@ -868,20 +868,20 @@ async function forkForMessageEdit(turnId,text){
       found=true;
       if(index>0)previous=page.turns[index-1].id;
       else if(page.nextCursor)previous=(await historyPage(source.id,page.nextCursor)).turns.at(-1)?.id;
-      if(page.nextCursor&&index===0&&!previous)throw Error('Не удалось прочитать предыдущую часть истории');
+      if(page.nextCursor&&index===0&&!previous)throw Error('Could not load the previous page of chat history');
       break;
     }
     cursor=page.nextCursor;
   }while(cursor);
-  if(!found)throw Error('Сообщение отсутствует в истории');
-  if(state.active?.id!==source.id)throw Error('Чат изменился');
+  if(!found)throw Error('Message not found in chat history');
+  if(state.active?.id!==source.id)throw Error('The chat changed');
   const result=previous
     ?await rpc('thread/fork',{threadId:source.id,lastTurnId:previous,excludeTurns:true})
     :await rpc('thread/start',{cwd:source.cwd,model:state.selectedModel,...permissionThreadPolicy(),sessionStartSource:'startup'});
   saveComposerDraft(text,result.thread.id);
   addStartedThread(result.thread);renderThreads();
   if(state.active?.id===source.id&&await openThread(result.thread.id,result.thread))$('#prompt').focus();
-  toast('Черновик готов в новой ветке');
+  toast('Draft is ready in the new chat branch');
 }
 function claimOptimisticUser(item,root){if(String(item.id).startsWith('local-'))return null;const text=textFromInput(item.content),candidates=[...root.querySelectorAll('.user-turn[data-optimistic-user="true"]')];const el=candidates.find(node=>node.querySelector('.user-message')?.textContent===text);if(!el)return null;for(const[id,node]of state.items)if(node===el)state.items.delete(id);delete el.dataset.optimisticUser;state.items.set(item.id,el);return el}
 function placeUserMessage(el,turnId,root,steering){
@@ -906,9 +906,9 @@ function updateSideTasks(item){if(item.type==='collabAgentToolCall'){for(const t
 let summarySteps='', summaryLinks=new Set();
 function updateSummary(){
   const plan=document.querySelector('#summaryPlan'),sources=document.querySelector('#summarySource');
-  plan.textContent=summarySteps||'В загруженной части чата пока нет плана';
+  plan.textContent=summarySteps||'No plan in the loaded messages';
   sources.replaceChildren();
-  if(!summaryLinks.size)sources.textContent='В загруженных сообщениях пока нет ссылок';
+  if(!summaryLinks.size)sources.textContent='No links in the loaded messages';
   for(const href of summaryLinks){
     const link=document.createElement('a');
     link.href=href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=href;
@@ -925,7 +925,7 @@ function collectSummary(item){
   }
   if((urls.length||item.type==='plan')&&!$('#summaryPanel').hidden)updateSummary();
 }
-function renderSideTasks(){const list=$('#sideTaskList');if(!list)return;list.innerHTML='';for(const task of [...state.sideTasks.values()].sort((a,b)=>Number(['running','pendingInit'].includes(b.status))-Number(['running','pendingInit'].includes(a.status)))){const button=document.createElement('button');button.type='button';button.className='side-task-card';button.dataset.threadId=task.threadId;button.innerHTML=`${codexIcon('messageSquare')}<span class="side-task-copy"><strong>${escapeHtml(task.agentPath||task.model||'Side task')}</strong><small>${escapeHtml(task.message||task.prompt||task.threadId)}</small></span><span class="side-task-status ${escapeHtml(task.status||'running')}">${escapeHtml(({running:'Работает',pendingInit:'Запуск',completed:'Готово',interrupted:'Прерван',errored:'Ошибка',shutdown:'Остановлен',notFound:'Не найден',idle:'Ожидает'})[task.status]||task.status||'Работает')}</span>`;button.onclick=async()=>{button.disabled=true;button.setAttribute('aria-busy','true');await openThread(task.threadId,{id:task.threadId,name:task.agentPath||task.model||'Side task',preview:task.prompt||task.message||'',cwd:state.active?.cwd||state.config.defaultCwd,source:'local',sideTask:true});if(button.isConnected){button.disabled=false;button.removeAttribute('aria-busy')}};list.append(button)}if(!state.sideTasks.size)list.innerHTML='<div class="side-task-empty">Side tasks started by this chat will appear here.</div>';const summary=$('#summarySideTasks');if(summary){summary.replaceChildren();if(!state.sideTasks.size)summary.textContent='Подзадач пока нет';for(const b of list.querySelectorAll('button')){const copy=b.cloneNode(true);copy.onclick=()=>b.click();summary.append(copy)}}}
+function renderSideTasks(){const list=$('#sideTaskList');if(!list)return;list.innerHTML='';for(const task of [...state.sideTasks.values()].sort((a,b)=>Number(['running','pendingInit'].includes(b.status))-Number(['running','pendingInit'].includes(a.status)))){const button=document.createElement('button');button.type='button';button.className='side-task-card';button.dataset.threadId=task.threadId;button.innerHTML=`${codexIcon('messageSquare')}<span class="side-task-copy"><strong>${escapeHtml(task.agentPath||task.model||'Side task')}</strong><small>${escapeHtml(task.message||task.prompt||task.threadId)}</small></span><span class="side-task-status ${escapeHtml(task.status||'running')}">${escapeHtml(({running:'Running',pendingInit:'Starting',completed:'Done',interrupted:'Interrupted',errored:'Error',shutdown:'Stopped',notFound:'Not found',idle:'Waiting'})[task.status]||task.status||'Running')}</span>`;button.onclick=async()=>{button.disabled=true;button.setAttribute('aria-busy','true');await openThread(task.threadId,{id:task.threadId,name:task.agentPath||task.model||'Side task',preview:task.prompt||task.message||'',cwd:state.active?.cwd||state.config.defaultCwd,source:'local',sideTask:true});if(button.isConnected){button.disabled=false;button.removeAttribute('aria-busy')}};list.append(button)}if(!state.sideTasks.size)list.innerHTML='<div class="side-task-empty">Side tasks started by this chat will appear here.</div>';const summary=$('#summarySideTasks');if(summary){summary.replaceChildren();if(!state.sideTasks.size)summary.textContent='No side tasks';for(const b of list.querySelectorAll('button')){const copy=b.cloneNode(true);copy.onclick=()=>b.click();summary.append(copy)}}}
 function upsertItem(item,turnId,root=$('#conversation'),live=true,steering){
   collectSummary(item);
   if(item.type==='reasoning'){
@@ -985,7 +985,7 @@ function upsertItem(item,turnId,root=$('#conversation'),live=true,steering){
     const editable=el.parentElement===root&&!el.dataset.optimisticUser&&text&&item.content?.every(entry=>entry.type==='text');
     let edit=el.querySelector('.message-edit');
     if(editable){
-      if(!edit){edit=document.createElement('button');edit.type='button';edit.className='message-edit';edit.textContent='✎';edit.title='Редактировать в новой ветке';edit.setAttribute('aria-label',edit.title);el.prepend(edit)}
+      if(!edit){edit=document.createElement('button');edit.type='button';edit.className='message-edit';edit.textContent='✎';edit.title=t('Edit in a new chat branch');edit.setAttribute('aria-label',edit.title);el.prepend(edit)}
       edit.onclick=async()=>{edit.disabled=true;try{await forkForMessageEdit(turnId,text)}catch(error){toast(error.message)}finally{edit.disabled=false}};
     }else edit?.remove();
   }
@@ -1333,7 +1333,7 @@ const slashCommandCatalog=[
   {id:'project',title:'Project',description:'Choose project for new tasks',icon:'folderOpen'},
   {id:'reasoning',title:'Reasoning',description:'Choose reasoning effort',icon:'wrench'},
   {id:'init',title:'Init',description:'Create an AGENTS.md file with instructions for Codex',icon:'file'},
-  {id:'goal',title:'Цель',description:'Поставить цель для Codex или управлять текущей',icon:'check'},
+  {id:'goal',title:'Goal',description:'Set a goal for Codex or manage the current one',icon:'check'},
   {id:'mcp',title:'MCP',description:'Show MCP server status',icon:'wrench'},
   {id:'compact',title:'Compact',description:"Compact this task's context",icon:'list',requiresThread:true},
   {id:'status',title:'Status',description:'Show task id, context usage, and rate limits',icon:'info',requiresThread:true},
@@ -1372,12 +1372,12 @@ function renderContextTray(){
 function selectComposerAutocomplete(index=autocompleteState.selected){const item=autocompleteState.items[index],match=autocompleteState.match;if(!item||!match)return;const id=item.id;if(item.source==='action'&&id==='choose-project'){closeComposerAutocomplete();openFolderPicker()}else if(item.source==='file'||item.source==='folder'){applyAutocompleteToken(match,`@${item.path}`);if(!state.composerMentions.some(mention=>mention.id===item.id))state.composerMentions.push({...item});renderContextTray();closeComposerAutocomplete()}else if(item.source==='task'){applyAutocompleteToken(match,`@${item.title}`);if(!state.composerMentions.some(mention=>mention.id===item.id))state.composerMentions.push({...item});renderContextTray();closeComposerAutocomplete()}else{if(id==='init')applyAutocompleteToken(match,'/init');closeComposerAutocomplete();if(id==='plan'){setPlanMode(!state.planMode);$('#prompt').value='';resizePrompt()}else if(id==='model'){ $('#prompt').value='';resizePrompt();openModelMenu()}else if(id==='reasoning'){ $('#prompt').value='';resizePrompt();openModelMenu()}else if(id==='project'){ $('#prompt').value='';resizePrompt();openFolderPicker()}else if(id==='mcp'){ $('#prompt').value='';resizePrompt();openSettings('connections')}else if(id==='goal'){openGoalCommand($('#prompt').value)}else if(id==='compact'){void compactActiveContext()}else if(id==='status'){ $('#prompt').value='';resizePrompt();toast(state.active?.id?`Task ${state.active.id}`:'No active task')}}requestAnimationFrame(()=>$('#prompt').focus())}
 async function compactActiveContext(){
   const thread=state.active,original=$('#prompt').value;
-  if(!thread||activeTurnId()||thread.status?.type==='active')return toast('Дождись завершения задачи');
+  if(!thread||activeTurnId()||thread.status?.type==='active')return toast('Wait for the task to finish');
   try{
     if(thread.status?.type==='notLoaded')await rpc('thread/resume',{threadId:thread.id,excludeTurns:true});
     await rpc('thread/compact/start',{threadId:thread.id});
     if(state.active?.id===thread.id&&$('#prompt').value===original){$('#prompt').value='';resizePrompt()}
-    toast('Запущено сжатие контекста');
+    toast('Context compaction started');
   }catch(error){toast(error.message)}
 }
 function handlePromptInput(){resizePrompt();updateComposerAutocomplete()}
@@ -1459,7 +1459,7 @@ const draftSync = createDraftSync({
   writeLocal: storeComposerDraft,
   activeKey: activeComposerDraftKey,
   render: populateComposerDraft,
-  onConflict: () => toast('Изменения черновика с двух устройств объединены'),
+  onConflict: () => toast('Draft changes from two devices were merged'),
 });
 function readComposerDraft(threadId=state.active?.id) {
   return storedComposerDraft(composerDraftKey(threadId)).text;
@@ -1574,7 +1574,7 @@ async function uploadAttachmentFiles(files, draftIsCurrent, signal) {
       resizePrompt();
     } catch (error) {
       if (error?.name === 'AbortError' || !draftIsCurrent()) break;
-      toast(`${file.name}: ${error.message}`);
+      toast(t('{file}: {error}',{file:file.name,error:t(error.message)}));
     }
   }
 }
@@ -1597,26 +1597,26 @@ async function startComposerThread(originChanged){
 
 const goalDialog=$('#goalDialog'), goalObjective=$('#goalObjective');
 const goalStatusLabels={
-  active:'В работе',paused:'На паузе',blocked:'Заблокирована',
-  usageLimited:'Достигнут лимит использования',budgetLimited:'Исчерпан бюджет токенов',complete:'Выполнена',
+  active:'In progress',paused:'Paused',blocked:'Blocked',
+  usageLimited:'Usage limit reached',budgetLimited:'Token budget exhausted',complete:'Completed',
 };
 let goalView=null;
 
 function renderGoalView(view){
   const {goal,busy,loaded}=view;
-  $('#goalStatus').textContent=loaded?(goal?goalStatusLabels[goal.status]||goal.status:'Цель ещё не задана'):'Загрузка…';
+  $('#goalStatus').textContent=loaded?(goal?goalStatusLabels[goal.status]||goal.status:'No goal set yet'):'Loading…';
   $('#goalError').textContent=view.error;
   $('#goalError').hidden=!view.error;
   goalObjective.disabled=!loaded;
   goalObjective.readOnly=busy;
   $('#goalSave').disabled=busy||!loaded||!goalObjective.value.trim();
-  $('#goalSave').textContent=goal?'Сохранить цель':'Поставить цель';
+  $('#goalSave').textContent=goal?'Save goal':'Set goal';
   $('#goalClear').hidden=!goal;
   $('#goalClear').disabled=busy;
   const toggle=$('#goalToggle');
   toggle.hidden=!goal||goal.status==='complete';
   toggle.disabled=busy;
-  toggle.textContent=goal?.status==='active'?'Приостановить':'Возобновить';
+  toggle.textContent=goal?.status==='active'?'Pause goal':'Resume goal';
 }
 
 function updateGoalView(view,goal){
@@ -1663,7 +1663,7 @@ async function changeGoal(action){
   if(!view?.loaded||view.busy)return;
   const objective=goalObjective.value.trim();
   if(action==='save'&&!objective)return;
-  if(action==='clear'&&!confirm('Удалить цель этого чата?'))return;
+  if(action==='clear'&&!confirm(t("Remove this chat's goal?")))return;
   view.busy=true;
   view.error='';
   renderGoalView(view);
@@ -1804,7 +1804,7 @@ function resetActiveThreadSync(){finishConversationRead();activeThreadSyncGenera
 function scheduleActiveThreadSync(delay=ACTIVE_THREAD_SYNC_IDLE_MS){clearTimeout(activeThreadSyncTimer);if(!state.active)return;activeThreadSyncTimer=setTimeout(syncActiveThread,document.visibilityState==='hidden'?Math.max(delay,6000):delay)}
 async function latestThreadTurn(threadId){try{const live=await rpc('host/thread/live',{threadId});if(live?.active&&live.turn)return live.turn}catch{}try{const result=await rpc('thread/turns/list',{threadId,limit:1,sortDirection:'desc',itemsView:'full'});return result.data?.[0]||null}catch{const result=await rpc('thread/read',{threadId,includeTurns:true});return result.thread?.turns?.at(-1)||null}}
 function activeTurnId(){return $('#sendButton')?.dataset.turnId||''}
-function syncComposerSubmitState(){const button=$('#sendButton');if(!button)return;const mode=activeTurnId()?(hasComposerContent()?'steer':'stop'):'send',label=mode==='stop'?'Stop':mode==='steer'?'Отправить в очередь':'Send message';button.dataset.submitMode=mode;button.classList.toggle('stop',mode==='stop');button.classList.toggle('steer',mode==='steer');button.innerHTML=codexIcon(mode==='stop'?'square':'arrowUp');button.title=t(label);button.setAttribute('aria-label',t(label));$('#sendNowButton').hidden=mode!=='steer';syncAttachmentUploadControls()}
+function syncComposerSubmitState(){const button=$('#sendButton');if(!button)return;const mode=activeTurnId()?(hasComposerContent()?'steer':'stop'):'send',label=mode==='stop'?'Stop':mode==='steer'?'Queue message':'Send message';button.dataset.submitMode=mode;button.classList.toggle('stop',mode==='stop');button.classList.toggle('steer',mode==='steer');button.innerHTML=codexIcon(mode==='stop'?'square':'arrowUp');button.title=t(label);button.setAttribute('aria-label',t(label));$('#sendNowButton').hidden=mode!=='steer';syncAttachmentUploadControls()}
 function syncTurnWorkingIndicator(){
   const root=$('#conversation'),current=root.querySelector('.turn-working');
   const turnId=state.connected?activeTurnId():'';
@@ -1835,7 +1835,7 @@ function scrollBottom(){
 function scrollOpenedThreadToBottom(){const root=$('#conversation'),generation=activeThreadSyncGeneration,apply=()=>{if(generation===activeThreadSyncGeneration)root.scrollTop=root.scrollHeight};requestAnimationFrame(()=>{apply();requestAnimationFrame(apply)})}
 function formatAge(ts){const s=Math.max(0,Date.now()/1000-ts);if(s<60)return'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return new Date(ts*1000).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
 function escapeHtml(v=''){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function toast(text,duration=2200){const e=$('#toast');e.textContent=text;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),duration)}
+function toast(text,duration=2200){const e=$('#toast');e.textContent=t(text);e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),duration)}
 function syncSummaryPanel(){const workspace=state.projectless?'No project':($('#projectName').textContent||'Local workspace');$('#summaryWorkspace').textContent=workspace;$('#summaryBranch').textContent=state.projectless?'':state.active?.source==='remote'?'Remote workspace':'Local workspace'}
 function overlayPanelsEnabled(){return matchMedia('(max-width:1200px)').matches}
 function setOverlayBackgroundInert(inert){
@@ -2497,7 +2497,8 @@ function refreshLocalizedRuntime(){
   $('#settingsConnection').textContent=t(settingsConnectionMessage);
   for(const [turnId,turn] of state.turns)if(turn.dataset.finished)syncCompletedActivity(turnId);
   $('#languageSelect').value=i18n.preference;
-  if(!state.active)$('#threadTitle').textContent=t('New task');
+  $('#threadTitle').textContent=state.active?titleOf(state.active):t('New task');
+  renderThreads();
   if(!folderBrowse.selected)$('#folderSelection').textContent=t('No folder selected');
   if(state.account)renderAccount(state.account);else for(const id of ['accountName','accountMenuName','settingsAccountName'])$(`#${id}`).textContent=t('Settings');
   syncPermissionControl();syncModelLabel();refreshComposerPlaceholder();renderContextUsage();renderChanges();
@@ -2559,7 +2560,7 @@ const agentPanel=createAgentPanel({
   rpc,state,currentCwd:currentComposerCwd,threadPolicy:permissionThreadPolicy,
   turnPolicy:permissionTurnPolicy,openThread,openApproval:openAgentApproval,t,
 });
-const extra=controls({desk,rpc,openSettings,refreshThreadList,state,titleOf,startNewTask,renderThreads,renderHeader,deleteThread,currentComposerCwd,toast,openThread,closeSettings});
+const extra=controls({desk,rpc,openSettings,refreshThreadList,state,titleOf,startNewTask,renderThreads,renderHeader,deleteThread,currentComposerCwd,toast,openThread,closeSettings,i18n});
 for(const button of document.querySelectorAll('[data-lx-schedule]'))button.onclick=()=>{setMobileSidebarOpen(false);openSettings('schedule')};
 restoreComposerDraft();
 boot();

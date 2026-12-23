@@ -1,5 +1,6 @@
-export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts,syncModelLabel,toast}){
+export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts,syncModelLabel,toast,i18n}){
   const $=s=>document.querySelector(s);
+  const translate=(message,values)=>i18n.t(message,values);
   function node(tag,text,cls){
     const e=document.createElement(tag);e.className=cls||'';e.textContent=text;return e;
   }
@@ -35,7 +36,7 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
         const rows=[...entries];
         for(let i=0;i<rows.length;i+=100){
           const result=await rpc('host/preferences',{action:'import',entries:rows.slice(i,i+100)});
-          if(result.skippedPins)toast(`Не импортировано закреплений: ${result.skippedPins} (лимит 100)`);
+          if(result.skippedPins)toast(translate('{count} pinned chats could not be imported (limit 100)',{count:result.skippedPins}));
         }
         set('preferences-migrated',true);
       }
@@ -56,7 +57,7 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
     const loadId=++pinLoadId;
     const ids=[...pins].filter(id=>!state.threads.some(x=>x.id===id));
     let rows=[];
-    if(ids.length)try{rows=(await rpc('host/search',{ids})).data}catch{if(loadId===pinLoadId)toast('Не удалось загрузить закреплённые чаты')}
+    if(ids.length)try{rows=(await rpc('host/search',{ids})).data}catch{if(loadId===pinLoadId)toast('Could not load pinned chats')}
     if(loadId!==pinLoadId)return;
     older=rows;
     renderThreads();
@@ -65,7 +66,7 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
     pins.delete(id);set('pins',[...pins]);
     older=older.filter(t=>t.id!==id);results=results.filter(t=>t.id!==id);
     localStorage.removeItem('lezi:model:'+id);
-    return writePreferences({action:'forget',threadId:id}).catch(()=>toast('Не удалось удалить настройки чата на сервере'));
+    return writePreferences({action:'forget',threadId:id}).catch(()=>toast('Could not delete chat preferences on the server'));
   }
   async function toggle(id){
     if(preferenceRevision<0)await syncPreferences();
@@ -73,15 +74,15 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
   }
   function search(){
     const q=$('#threadSearch').value.trim(),key=++seq;
-    clearTimeout(timer);results=[];note=q?'Ищу в переписке…':'';renderThreads();
+    clearTimeout(timer);results=[];note=q?'Searching conversations…':'';renderThreads();
     if(!q)return;
     timer=setTimeout(async()=>{
       try{
         const res=await rpc('host/search',{query:q});
         if(key!==seq)return;
         results=res.data;
-        note=res.more?'Первые 100 совпадений':res.skipped?'Пропущено чатов — '+res.skipped:'';
-      }catch{if(key===seq)note='Поиск недоступен'}
+        note=res.more?'First 100 matches':res.skipped?translate('Chats skipped: {count}',{count:res.skipped}):'';
+      }catch{if(key===seq)note='Search unavailable'}
       if(key===seq)renderThreads();
     },300);
   }
@@ -106,7 +107,7 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
     const id=state.active.id,model={model:state.selectedModel,reasoningEffort:$('#effortSelect').value};
     pendingModels.set(id,model);
     set('model:'+id,model);
-    void writePreferences({action:'model',threadId:id,model}).catch(()=>toast('Не удалось сохранить модель на сервере')).finally(()=>{
+    void writePreferences({action:'model',threadId:id,model}).catch(()=>toast('Could not save the model on the server')).finally(()=>{
       if(pendingModels.get(id)===model)pendingModels.delete(id);
     });
   }
@@ -123,13 +124,14 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
     const id=state.active?.id,t=state.tokenUsage.get(id)?.total||totals.get(id);
     const el=$('#lxTokens'),chip=$('#lxCount');
     el.replaceChildren();chip.hidden=!t;
-    if(!t){el.textContent='Данных о расходе пока нет';return}
-    const fmt=n=>Number(n).toLocaleString('ru-RU');
+    if(!t){el.textContent='No token usage data yet';return}
+    const fmt=n=>Number(n).toLocaleString(i18n.locale);
     const total=t.totalTokens??t.total_tokens;
-    chip.textContent=Intl.NumberFormat('ru',{notation:'compact',maximumFractionDigits:1}).format(total)+' ток.';
-    chip.title='Суммарный расход с кэшем — '+fmt(total)+' токенов. Открыть сводку';
+    const compact=new Intl.NumberFormat(i18n.locale,{notation:'compact',maximumFractionDigits:1}).format(total);
+    chip.textContent=translate('{count} tokens',{count:compact});
+    chip.title=translate('Total token usage including cache: {count}. Open summary.',{count:fmt(total)});
     chip.onclick=()=>{if($('#summaryPanel').hidden)$('#toggleSummaryPanel').click();el.scrollIntoView({block:'nearest'})};
-    for(const [label,n] of [['За сессию',total],['Вход',t.inputTokens??t.input_tokens],['Из них в кэше',t.cachedInputTokens??t.cached_input_tokens],['Выход',t.outputTokens??t.output_tokens],['Из них рассуждения',t.reasoningOutputTokens??t.reasoning_output_tokens]]){
+    for(const [label,n] of [['Session total',total],['Input',t.inputTokens??t.input_tokens],['Cached input',t.cachedInputTokens??t.cached_input_tokens],['Output',t.outputTokens??t.output_tokens],['Reasoning output',t.reasoningOutputTokens??t.reasoning_output_tokens]]){
       if(n==null)continue;
       const row=node('div',label);row.append(node('span',fmt(n)));el.append(row);
     }
@@ -147,7 +149,7 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
         state.sideTasks.set(a.threadId,{...prev,...a,agentPath:a.agentPath||prev.agentPath,prompt:a.prompt||prev.prompt,status:a.status==='idle'&&prev.status&&prev.status!=='running'?prev.status:a.status});
       }
       tokens();renderSideTasks();
-    }catch{if(key===requestId&&threadId===state.active?.id&&!totals.has(threadId)&&!state.tokenUsage.has(threadId))$('#lxTokens').textContent='Не удалось прочитать статистику'}
+    }catch{if(key===requestId&&threadId===state.active?.id&&!totals.has(threadId)&&!state.tokenUsage.has(threadId))$('#lxTokens').textContent='Could not load token usage'}
   }
   function refresh(){
     clearTimeout(refreshTimer);refreshTimer=setTimeout(inspect,500);
@@ -157,15 +159,19 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
     if(threadId!==state.active?.id)return;
     const box=$('#lxQueue');box.replaceChildren();
     for(const [index,item] of items.entries()){
-      const r=node('div',''),label=node('span',({waiting:'В очереди',sending:'Отправка',paused:'Пауза',failed:'Ошибка запуска',uncertain:'Проверь историю — отправка могла состояться'})[item.status]+' · '+item.text);
+      const r=node('div',''),label=node('span');
+      const status={waiting:'Queued',sending:'Sending',paused:'Paused',failed:'Could not start',uncertain:'Check the chat history. The message may have been sent.'};
+      const message=node('span',item.text);
+      message.dataset.i18nIgnore='';
+      label.append(node('span',status[item.status]||item.status),' · ',message);
       label.title=item.model+' · '+item.text;r.append(label);
       function action(text,action){
         const b=node('button',text);b.type='button';
         b.onclick=async()=>{try{await rpc('host/queue',{threadId,id:item.id,action})}catch(e){toast(e.message)}};
         r.append(b);
       }
-      if(!index&&['failed','paused'].includes(item.status))action('Продолжить','resume');
-      if(item.status!=='sending')action('Убрать','remove');
+      if(!index&&['failed','paused'].includes(item.status))action('Resume','resume');
+      if(item.status!=='sending')action('Remove','remove');
       box.append(r);
     }
   }
@@ -173,7 +179,7 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
     restore();tokens();$('#lxQueue').replaceChildren();renderSideTasks();
     const threadId=state.active?.id;
     if(threadId){
-      rpc('host/queue',{threadId}).then(rows=>queue(threadId,rows)).catch(()=>toast('Очередь недоступна'));
+      rpc('host/queue',{threadId}).then(rows=>queue(threadId,rows)).catch(()=>toast('Queue unavailable'));
       void inspect();
     }
   }

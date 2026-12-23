@@ -51,9 +51,20 @@ const english=await page.evaluate(()=>({
   page:document.querySelector('[data-settings-content=appearance] h1')?.textContent.trim(),
   language:document.querySelector('#languageSelect')?.value,
   effort:document.querySelector('#effortLabel')?.textContent.trim(),
+  openSchedule:document.querySelector('#sidebar [data-lx-schedule]')?.textContent.trim(),
+  sendNow:document.querySelector('#sendNowButton')?.textContent.trim(),
+  goal:document.querySelector('#goalTitle')?.textContent.trim(),
   content:document.querySelector('#i18nContentProbe')?.textContent,
 }));
 
+await page.evaluate(()=>globalThis.__codexWebuiDebug.openSettings('schedule'));
+await page.getByRole('button',{name:'Schedule task',exact:true}).waitFor();
+await page.getByText('No scheduled tasks yet',{exact:true}).waitFor();
+await page.evaluate(()=>globalThis.__codexWebuiI18n.setPreference('ru'));
+await page.getByRole('button',{name:'Запланировать',exact:true}).waitFor();
+await page.getByText('Запланированных задач пока нет',{exact:true}).waitFor();
+
+await page.evaluate(()=>globalThis.__codexWebuiDebug.openSettings('appearance'));
 await page.selectOption('#languageSelect','zh-CN');
 await page.reload({waitUntil:'domcontentloaded'});
 await page.waitForFunction(()=>globalThis.__codexWebuiDebug&&document.documentElement.lang==='zh-CN');
@@ -69,6 +80,6 @@ await browser.close();
 if(
   errors.length||
   chinese.lang!=='zh-CN'||chinese.preference!=='zh-CN'||chinese.newChat!=='新对话'||chinese.threadTitle!=='新任务'||chinese.settings!=='设置'||chinese.page!=='外观'||chinese.language!=='zh-CN'||chinese.systemOption!=='跟随系统'||chinese.effort!=='低'||chinese.content!=='Settings Running command'||
-  english.lang!=='en'||english.preference!=='en'||english.newChat!=='New chat'||english.threadTitle!=='New task'||english.page!=='Appearance'||english.language!=='en'||english.effort!=='Low'||english.content!=='Settings Running command'||
+  english.lang!=='en'||english.preference!=='en'||english.newChat!=='New chat'||english.threadTitle!=='New task'||english.page!=='Appearance'||english.language!=='en'||english.effort!=='Low'||english.openSchedule!=='Schedule'||english.sendNow!=='Send now'||english.goal!=='Chat goal'||english.content!=='Settings Running command'||
   persisted.lang!=='zh-CN'||persisted.preference!=='zh-CN'||persisted.language!=='zh-CN'||persisted.page!=='外观'
 )process.exit(1);

@@ -74,7 +74,7 @@ __STYLES__
     <div class="sidebar-top">
       <button class="sidebar-row" type="button" id="openAgentPanel" aria-haspopup="dialog"><span class="icon-slot" data-icon="list"></span><span>Agent tasks</span></button>
       <button class="sidebar-row new-task" id="newTask"><span class="icon-slot" data-icon="plus"></span><span>New chat</span><kbd>⌘K</kbd></button>
-      <button type="button" class="sidebar-row" data-lx-schedule><span class="icon-slot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Расписание</span></button>
+      <button type="button" class="sidebar-row" data-lx-schedule><span class="icon-slot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span>Schedule</span></button>
     </div>
     <div class="sidebar-scroll">
       <span id="projectName" hidden>codex-webui</span><span id="projectPath" hidden>~/projects/codex-webui</span>
@@ -93,7 +93,7 @@ __STYLES__
         <div class="account-menu-status"><span class="status-dot" id="statusDot"></span><span id="statusText">Connecting</span></div>
         <button type="button" class="account-menu-row" id="accountLogout"><span class="icon-slot" data-icon="logOut"></span><span>Log out</span></button>
       </div>
-      <section class="lx-quota"><header>Лимиты<button type="button" aria-label="Обновить лимиты" title="Обновить лимиты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg></button></header><div class="lx-limits"></div><small>Загрузка…</small></section>
+      <section class="lx-quota"><header>Usage limits<button type="button" aria-label="Refresh usage limits" title="Refresh usage limits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg></button></header><div class="lx-limits"></div><small>Loading…</small></section>
       <div class="sidebar-footer-row">
         <button class="account-button" id="accountButton" type="button" aria-expanded="false" aria-controls="accountMenu">
           <span class="account-avatar account-initials" id="accountAvatar">?</span>
@@ -122,7 +122,7 @@ __STYLES__
         <div class="composer-autocomplete" id="composerAutocomplete" role="listbox" aria-label="Composer suggestions" hidden></div>
         <div class="composer-context-tray" id="composerContextTray" aria-label="Attached context" hidden></div>
         <textarea id="prompt" rows="1" placeholder="Do anything" aria-label="Task prompt"></textarea>
-        <div class="composer-immediate"><button type="submit" id="sendNowButton" class="folder-cancel" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl+Enter" hidden>Отправить сейчас</button></div>
+        <div class="composer-immediate"><button type="submit" id="sendNowButton" class="folder-cancel" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl+Enter" hidden>Send now</button></div>
         <div class="composer-footer">
           <div class="composer-left">
             <input type="file" id="composerFileInput" multiple hidden>
@@ -299,7 +299,7 @@ __STYLES__
   </aside>
   <aside class="summary-panel" id="summaryPanel" hidden>
     <div class="summary-panel-toolbar"><strong>Summary</strong><button class="icon-button small" title="Close summary" id="closeSummaryPanel" type="button"><span class="icon-slot" data-icon="x"></span></button></div>
-    <div class="summary-panel-scroll"><section class="summary-section"><h2 class="summary-section-title">Токены</h2><div id="lxTokens">Открой чат для просмотра расхода</div></section>
+    <div class="summary-panel-scroll"><section class="summary-section"><h2 class="summary-section-title">Tokens</h2><div id="lxTokens">Open a chat to view token usage</div></section>
       <section class="summary-section">
         <h2 class="summary-section-title">Environment</h2>
         <div class="summary-row"><span class="icon-slot" data-icon="folderOpen"></span><span id="summaryWorkspace">codex-webui</span></div>
@@ -307,20 +307,20 @@ __STYLES__
       </section>
       <section class="summary-section">
         <h2 class="summary-section-title">Scheduled</h2>
-        <div class="summary-empty"><button class="lx-btn" data-lx-schedule>Открыть расписание</button></div>
+        <div class="summary-empty"><button class="lx-btn" data-lx-schedule>Open schedule</button></div>
       </section>
 
       <section class="summary-section">
         <h2 class="summary-section-title">Plan</h2>
-        <div class="summary-empty" id="summaryPlan">Плана пока нет</div>
+        <div class="summary-empty" id="summaryPlan">No plan yet</div>
       </section>
       <section class="summary-section">
-        <h2 class="summary-section-title">Субагенты</h2>
-        <div class="summary-empty" id="summarySideTasks">Подзадач пока нет</div>
+        <h2 class="summary-section-title">Subagents</h2>
+        <div class="summary-empty" id="summarySideTasks">No side tasks</div>
       </section>
       <section class="summary-section">
-        <h2 class="summary-section-title">Ссылки из чата</h2>
-        <div class="summary-empty" id="summarySource">Ссылок пока нет</div>
+        <h2 class="summary-section-title">Chat links</h2>
+        <div class="summary-empty" id="summarySource">No links yet</div>
       </section>
     </div>
   </aside>
@@ -343,17 +343,17 @@ __STYLES__
 <dialog class="folder-dialog" id="goalDialog" aria-labelledby="goalTitle">
   <form class="goal-card" id="goalForm">
     <div class="folder-head">
-      <strong id="goalTitle">Цель чата</strong>
-      <button type="button" class="icon-button" id="goalClose" aria-label="Закрыть"><span class="icon-slot" data-icon="x"></span></button>
+      <strong id="goalTitle">Chat goal</strong>
+      <button type="button" class="icon-button" id="goalClose" aria-label="Close"><span class="icon-slot" data-icon="x"></span></button>
     </div>
     <p id="goalStatus" role="status"></p>
-    <label for="goalObjective">Что должен сделать Codex?</label>
+    <label for="goalObjective">What should Codex do?</label>
     <textarea id="goalObjective" rows="4" required></textarea>
     <p id="goalError" role="alert" hidden></p>
     <div class="goal-actions">
-      <button type="button" class="folder-cancel" id="goalClear" hidden>Удалить цель</button>
+      <button type="button" class="folder-cancel" id="goalClear" hidden>Remove goal</button>
       <button type="button" class="folder-cancel" id="goalToggle" hidden></button>
-      <button type="submit" class="folder-confirm" id="goalSave">Поставить цель</button>
+      <button type="submit" class="folder-confirm" id="goalSave">Set goal</button>
     </div>
   </form>
 </dialog>
@@ -407,7 +407,7 @@ __STYLES__
       <label class="settings-search"><span class="icon-slot" data-icon="search"></span><input id="settingsSearch" type="search" aria-label="Search settings" placeholder="Search settings…" autocomplete="off"><button class="settings-search-clear icon-button small" id="clearSettingsSearch" type="button" aria-label="Clear settings search" hidden><span class="icon-slot" data-icon="x"></span></button></label>
       <div class="settings-nav-scroll" id="settingsNavScroll">
         <section class="settings-nav-group" data-settings-group="personal"><h2>Personal</h2><button type="button" class="active" data-settings-page="general-settings"><span class="icon-slot" data-icon="wrench"></span><span>General</span></button><button type="button" data-settings-page="appearance"><span class="icon-slot" data-icon="monitor"></span><span>Appearance</span></button><button type="button" data-settings-page="agent"><span class="icon-slot" data-icon="terminal"></span><span>Configuration</span></button><button type="button" data-settings-page="profile"><span class="icon-slot" data-icon="userRound"></span><span>Profile</span></button><button type="button" data-settings-page="keyboard-shortcuts"><span class="icon-slot" data-icon="command"></span><span>Keyboard shortcuts</span></button></section>
-        <section class="settings-nav-group" data-settings-group="integrations"><h2>Integrations</h2><button type="button" data-settings-page="schedule"><span class="icon-slot" data-icon="list"></span><span>Расписание</span></button><button type="button" data-settings-page="tools"><span class="icon-slot" data-icon="monitor"></span><span>Tools</span></button></section>
+        <section class="settings-nav-group" data-settings-group="integrations"><h2>Integrations</h2><button type="button" data-settings-page="schedule"><span class="icon-slot" data-icon="list"></span><span>Schedule</span></button><button type="button" data-settings-page="tools"><span class="icon-slot" data-icon="monitor"></span><span>Tools</span></button></section>
         <section class="settings-nav-group" data-settings-group="archived"><h2>Archived</h2><button type="button" data-settings-page="data-controls"><span class="icon-slot" data-icon="list"></span><span>Archived chats</span></button></section>
         <div class="settings-nav-empty" id="settingsNavEmpty" hidden>No results found</div>
       </div>
@@ -457,7 +457,7 @@ __STYLES__
         <h2 class="settings-section-title settings-section-spaced">Skills</h2>
         <div id="settingsSkills"></div>
       </section>
-      <section class="settings-page" data-settings-content="profile" hidden><header class="settings-page-heading"><button class="settings-mobile-back icon-button" type="button" aria-label="Back to settings"><span class="icon-slot" data-icon="chevronLeft"></span></button><h1>Profile</h1></header><div class="settings-account-identity"><span class="account-avatar account-initials" id="settingsAccountAvatar">?</span><span><strong id="settingsAccountName">Settings</strong><small id="settingsAccountMeta"></small></span></div><section class="lx-quota"><header>Лимиты<button type="button" aria-label="Обновить лимиты" title="Обновить лимиты"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg></button></header><div class="lx-limits"></div><small>Загрузка…</small></section></section>
+      <section class="settings-page" data-settings-content="profile" hidden><header class="settings-page-heading"><button class="settings-mobile-back icon-button" type="button" aria-label="Back to settings"><span class="icon-slot" data-icon="chevronLeft"></span></button><h1>Profile</h1></header><div class="settings-account-identity"><span class="account-avatar account-initials" id="settingsAccountAvatar">?</span><span><strong id="settingsAccountName">Settings</strong><small id="settingsAccountMeta"></small></span></div><section class="lx-quota"><header>Usage limits<button type="button" aria-label="Refresh usage limits" title="Refresh usage limits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M4 19v-6h6M20 11a8 8 0 0 0-14-4M4 13a8 8 0 0 0 14 4"/></svg></button></header><div class="lx-limits"></div><small>Loading…</small></section></section>
       <section class="settings-page" data-settings-content="keyboard-shortcuts" hidden><header class="settings-page-heading"><button class="settings-mobile-back icon-button" type="button" aria-label="Back to settings"><span class="icon-slot" data-icon="chevronLeft"></span></button><h1>Keyboard shortcuts</h1></header><div class="shortcut-row"><span>New chat</span><kbd>⌘ K</kbd></div><div class="shortcut-row"><span>Toggle bottom panel</span><kbd>⌘ J</kbd></div></section>
       <section class="settings-page" data-settings-content="placeholder" hidden><header class="settings-page-heading"><button class="settings-mobile-back icon-button" type="button" aria-label="Back to settings"><span class="icon-slot" data-icon="chevronLeft"></span></button><h1 id="settingsPlaceholderTitle"></h1></header><small id="settingsPlaceholderDescription" hidden></small><div id="settingsPlaceholderRows"></div></section>
     </main>

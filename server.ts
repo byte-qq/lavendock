@@ -84,12 +84,12 @@ function validateUploadedImages(input: unknown) {
   for (const entry of input) {
     if (entry?.type !== "localImage") continue;
     const path = entry.path;
-    if (typeof path !== "string" || !isAbsolute(path)) throw new Error("Некорректный путь к вложению");
+    if (typeof path !== "string" || !isAbsolute(path)) throw new Error("Invalid attachment path");
     const child = relative(uploadRoot, path);
     const parts = child.split(sep);
     if (parts.length !== 2 || !/^attachment-[a-zA-Z0-9]+$/.test(parts[0]) ||
         resolve(uploadRoot, child) !== path || !resolveSafeRegularFile(uploadRoot, child)) {
-      throw new Error("Изображение недоступно. Прикрепи его заново.");
+      throw new Error("Image unavailable. Attach it again.");
     }
   }
 }
