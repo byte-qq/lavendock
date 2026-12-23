@@ -146,8 +146,11 @@ if(normalizedFinal!=='Implemented the native conversation timeline. Contiguous t
 if((result.finalText?.match(/Implemented the native conversation timeline\./g)||[]).length!==1)throw new Error('Streaming completion replay duplicated the final response');
 if(result.fontSize!=='15px'||result.lineHeight!=='23px')throw new Error(`Expected native 15px/23px typography, got ${result.fontSize}/${result.lineHeight}`);
 if(result.userFontSize!=='15px'||result.userLineHeight!=='23px')throw new Error(`Expected native user 15px/23px typography, got ${result.userFontSize}/${result.userLineHeight}`);
-if(!result.fontFamily?.includes('-apple-system')||result.fontFamily?.includes('Inter'))throw new Error(`Expected native system font stack, got ${result.fontFamily}`);
-if(!result.userFontFamily?.includes('-apple-system')||result.userFontFamily?.includes('Inter'))throw new Error(`Expected native user system font stack, got ${result.userFontFamily}`);
+const expectedFonts='Segoe UI Variable,Segoe UI,system-ui,sans-serif';
+for(const [speaker,fontFamily] of [['assistant',result.fontFamily],['user',result.userFontFamily]]){
+  const fontStack=fontFamily?.replace(/["']/g,'').split(',').map(font=>font.trim()).join(',');
+  if(fontStack!==expectedFonts)throw new Error(`Expected Lavendock font stack for ${speaker}, got ${fontFamily}`);
+}
 if(result.userMessageCount!==1)throw new Error(`Optimistic and server user messages must reconcile to one bubble; got ${result.userMessageCount}`);
 if(result.activityGroupCount!==2||JSON.stringify(result.activityRows)!==JSON.stringify([1,2]))throw new Error(`Only contiguous tools may share a group: ${JSON.stringify(result.activityRows)}`);
 if(!result.singleActivityDirect)throw new Error('A standalone tool must render directly without a redundant summary row');
@@ -240,6 +243,7 @@ if(!await page.locator('[data-codex-approval-surface]').isVisible()){
   throw new Error('Pending approval must remain visible alongside compacted activity');
 }
 
+await page.setViewportSize({width:1280,height:844});
 await context.grantPermissions(['clipboard-read','clipboard-write']);
 await page.evaluate(()=>{
   const api=globalThis.__codexWebuiDebug;
@@ -250,6 +254,7 @@ await page.locator('#threadPath').click();
 if(await page.evaluate(()=>navigator.clipboard.readText())!=='/workspace/work'){
   throw new Error('Project path button must copy the full working directory');
 }
+await page.setViewportSize({width:320,height:844});
 await page.goto(new URL('/settings',page.url()).href);
 await page.locator('#settingsDialog').waitFor();
 if(await page.locator('#interfaceScale').inputValue()!=='1.25'||!await page.locator('#wideChat').isChecked()){

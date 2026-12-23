@@ -1,5 +1,6 @@
 export const RU = Object.assign(Object.create(null), {
   "Agent tasks": "Задачи агентов",
+  "Send answers": "Отправить ответы",
   "Agent profile": "Профиль агента",
   "Use current settings": "Текущие настройки",
   "Start task": "Запустить задачу",

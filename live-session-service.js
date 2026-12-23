@@ -161,6 +161,13 @@ export function applyRolloutEvent(state, event) {
     }
     return state;
   }
+  if (event.type === "event_msg" && payload.type === "item_completed" &&
+      payload.turn_id === state.turn.id && payload.item?.type === "AgentMessage" &&
+      payload.item.delivery === "async") {
+    const { id, content, phase, delivery, questions } = payload.item;
+    upsertItem(state, { id, type: "agentMessage", content, phase, delivery, questions });
+    return state;
+  }
   if (event.type === "event_msg" && payload.type === "user_message" && !state.hasCompletedUserMessages) {
     state.userSequence += 1;
     const text = String(payload.message || "").trim();
