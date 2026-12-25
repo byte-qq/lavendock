@@ -1,5 +1,5 @@
 import {createReadStream,readFileSync,existsSync,writeFileSync,renameSync,unlinkSync} from 'node:fs';
-import {stat} from 'node:fs/promises';
+import {open,stat} from 'node:fs/promises';
 import {basename,join,relative,resolve} from 'node:path';
 import {createInterface} from 'node:readline';
 import {randomUUID} from 'node:crypto';
@@ -31,11 +31,48 @@ export function desktop({request,root,safe,broadcast,home,validateImages}){
     }
   }
   let bytes=0;
-  async function history(thread){
-    if(!thread.path)return {};
+  function journal(thread){
+    if(!thread.path)return;
     const child=relative(root(),resolve(thread.path));
-    if(!child||child.startsWith('..'))return {};
-    const file=safe(root(),child);
+    if(child&&!child.startsWith('..'))return safe(root(),child);
+  }
+  const timeCache=new Map();
+  async function messageTimes({ids},paths){
+    if(!Array.isArray(ids)||ids.length>40)throw Error('Invalid thread batch');
+    const times={};
+    for(const id of new Set(ids)){
+      if(typeof id!=='string')continue;
+      try{
+        const file=journal({path:paths.get(id)});
+        if(!file)continue;
+        const {size,mtimeMs}=await stat(file);
+        const key=file+':'+mtimeMs+':'+size;
+        if(timeCache.get(id)?.key!==key){
+          const handle=await open(file,'r');
+          let time=null;
+          try{
+            const tail=Buffer.alloc(Math.min(size,128*1024));
+            const {bytesRead}=await handle.read(tail,0,tail.length,size-tail.length);
+            for(const line of tail.toString('utf8',0,bytesRead).split('\n').reverse()){
+              if(!line.includes('event_msg'))continue;
+              let e;try{e=JSON.parse(line)}catch{continue}
+              const p=e.payload;
+              if(e.type!=='event_msg'||!(['user_message','agent_message'].includes(p?.type)||
+                (p?.type==='item_completed'&&['UserMessage','AgentMessage'].includes(p.item?.type))))continue;
+              const ms=Date.parse(e.timestamp);
+              if(Number.isFinite(ms)){time=ms;break}
+            }
+          }finally{await handle.close()}
+          if(timeCache.size>=1000)timeCache.delete(timeCache.keys().next().value);
+          timeCache.set(id,{key,time});
+        }
+        times[id]=timeCache.get(id).time;
+      }catch{ /* A journal may disappear during refresh. */ }
+    }
+    return times;
+  }
+  async function history(thread){
+    const file=journal(thread);
     if(!file)return {};
     const {size,mtimeMs}=await stat(file),key=file+':'+mtimeMs+':'+size;
     if(cache.has(key))return cache.get(key);
@@ -109,9 +146,15 @@ export function desktop({request,root,safe,broadcast,home,validateImages}){
           if(last)status=({failed:'errored',inProgress:'running'})[last.status]||last.status;
         }catch{}
       }
-      agents.push({threadId:t.id,agentPath:t.agentNickname||t.agentRole||t.agentPath,model:t.model,status,prompt:t.preview});
+      agents.push({threadId:t.id,parentThreadId:t.parentThreadId,agentPath:t.agentNickname||t.agentRole||t.agentPath,model:t.model,status,prompt:t.preview});
     });
-    return {agents,tokens:(await history(thread)).tokens};
+    const describe=t=>({threadId:t.id,parentThreadId:t.parentThreadId,agentPath:t.agentNickname||t.agentRole||t.name||t.id,status:t.status?.type==='active'?'running':'idle'});
+    let parent;
+    if(thread.parentThreadId){
+      try{parent=describe((await request('thread/read',{threadId:thread.parentThreadId,includeTurns:false})).thread)}
+      catch{parent={threadId:thread.parentThreadId,status:'notFound'}}
+    }
+    return {agents,current:describe(thread),parent,tokens:(await history(thread)).tokens};
   }
   function notify(id){
     broadcast({type:'codex/notification',payload:{method:'desktop/queue',params:{threadId:id,items:view(id)}}});
@@ -201,5 +244,5 @@ export function desktop({request,root,safe,broadcast,home,validateImages}){
       return {};
     }finally{changing=false}
   }
-  return {search,inspect,queue,completed,mcp};
+  return {search,inspect,messageTimes,queue,completed,mcp};
 }

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { createInterface } from "node:readline";
+import { connectMcp } from "./chromium-client.mjs";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 import { launchOptions } from "./browser-runtime.mjs";
@@ -9,29 +8,7 @@ const { LEZI_CHROMIUM_URL: sidecar, LEZI_CHROMIUM_TOKEN: token, CHROMIUM_TEST_UR
   CHROMIUM_TEST_PASSWORD: password, CHROMIUM_TEST_SITE: site } = process.env;
 assert.ok(sidecar && token && base && password && site, "Missing Chromium test configuration");
 
-const child = spawn(process.env.CODEX_WEBUI_NODE || "node",
-  [new URL("../chromium-mcp.js", import.meta.url).pathname], { stdio: ["pipe", "pipe", "inherit"] });
-const pending = new Map();
-let nextId = 0;
-const output = createInterface({ input: child.stdout });
-output.on("line", line => {
-  const message = JSON.parse(line);
-  pending.get(message.id)?.(message);
-});
-
-async function request(method, params) {
-  const id = ++nextId;
-  const response = await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error(`Timed out: ${method}`)), 15000);
-    pending.set(id, message => {
-      clearTimeout(timeout);
-      resolve(message);
-    });
-    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params }) + "\n");
-  }).finally(() => pending.delete(id));
-  assert.ok(!response.error, JSON.stringify(response.error));
-  return response.result;
-}
+const { request, close } = connectMcp();
 
 async function frame(service, headers) {
   const response = await fetch(new URL(service, base), { headers });
@@ -71,9 +48,6 @@ try {
   assert.ok(server?.tools?.browser_navigate,
     `Lezi's Codex app-server did not register browser_navigate: ${JSON.stringify(registry)}`);
 
-  await request("initialize", { protocolVersion: "2025-03-26", capabilities: {},
-    clientInfo: { name: "lezi-chromium-test", version: "1" } });
-  child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
   const tools = await request("tools/list", {});
   assert.ok(tools.tools.find(tool => tool.name === "browser_navigate"));
 
@@ -119,6 +93,5 @@ try {
   console.log("Chromium MCP navigation, authenticated frames, desktop and mobile panel, and polling cleanup passed");
 } finally {
   await browser?.close();
-  child.kill();
-  output.close();
+  close();
 }

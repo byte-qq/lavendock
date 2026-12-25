@@ -14,10 +14,12 @@ function overlap(a,b){return Math.max(0,Math.min(a.right,b.right)-Math.max(a.lef
 
 const browser=await chromium.launch(launchOptions());
 const results=[];
-for(const scheme of ['light','dark']){
+for(const theme of ['lavender','graphite']){
+  const scheme=theme==='graphite'?'dark':'light';
   const page=await browser.newPage({viewport:{width:1440,height:900},colorScheme:scheme});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(value=>{if(window===window.top)localStorage.setItem('lezi-theme',value)},theme);
   await page.goto(process.env.CODEX_WEBUI_TEST_URL||'http://127.0.0.1:8899',{waitUntil:'networkidle'});
   await page.waitForFunction(()=>globalThis.__codexWebuiDebug);
   await page.evaluate(async()=>{
@@ -44,7 +46,8 @@ for(const scheme of ['light','dark']){
     const bodyBackground=getComputedStyle(document.body).backgroundColor;
     const style=selector=>{const node=document.querySelector(selector),computed=getComputedStyle(node),background=flatten(computed.backgroundColor,bodyBackground);return {background,color:flatten(computed.color,background),border:flatten(computed.borderColor,background),shadow:computed.boxShadow,rect:node.getBoundingClientRect().toJSON()}};
     return {
-      scheme:matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light',
+      theme:document.documentElement.dataset.theme||'lavender',
+      scheme:getComputedStyle(document.documentElement).colorScheme,
       bubble:style('.user-message'),
       composer:style('.composer'),
       textarea:style('.composer textarea'),
@@ -118,12 +121,11 @@ for(const scheme of ['light','dark']){
 await browser.close();
 console.log(JSON.stringify(results,null,2));
 
+if(results.map(r=>r.theme).join()!=='lavender,graphite')throw Error('Both themes must be exercised');
 for(const result of results){
+  if(result.scheme!=='dark'||luminance(result.composer.background)>.2||luminance(result.approvalMenu.background)>.2)throw Error('Unexpected dark theme surface');
   if(result.errors.length)process.exit(1);
   for(const [name,value] of Object.entries(result.contrast))if(value<4.5){console.error(`${result.scheme} ${name} contrast ${value.toFixed(2)} < 4.5`);process.exit(1)}
   if(result.menuCommandOverlap>0){console.error(`${result.scheme} approval menu overlaps command by ${result.menuCommandOverlap}px²`);process.exit(1)}
-  if(result.scheme==='light'&&luminance(result.composer.background)<.7){console.error('light composer still uses a dark fixed surface');process.exit(1)}
-  if(result.scheme==='light'&&luminance(result.approvalMenu.background)<.7){console.error('light approval menu still uses a dark fixed surface');process.exit(1)}
   if(result.scheme==='dark'&&luminance(result.hunk.background)>.2){console.error('dark review hunk is not using the dark App surface');process.exit(1)}
-  if(result.scheme==='light'&&luminance(result.hunk.background)<.7){console.error('light review hunk still uses a dark fixed surface');process.exit(1)}
 }

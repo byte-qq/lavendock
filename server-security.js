@@ -11,7 +11,7 @@ const BROWSER_RPC_METHODS = new Set([
   "thread/read",
   "thread/delete",
   "thread/name/set", "thread/archive", "thread/unarchive",
-  "skills/list", "skills/config/write", "mcpServerStatus/list", "config/mcpServer/reload", "host/schedules", "host/agents", "host/queue", "host/search", "host/inspect", "host/mcp", "host/preferences",
+  "skills/list", "skills/config/write", "mcpServerStatus/list", "config/mcpServer/reload", "host/schedules", "host/agents", "host/queue", "host/search", "host/messageTimes", "host/inspect", "host/mcp", "host/preferences",
   "thread/resume",
   "thread/fork",
   "thread/compact/start",

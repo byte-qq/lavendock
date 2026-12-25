@@ -117,6 +117,7 @@ __STYLES__
       </div>
     </section>
     <div class="composer-dock">
+      <button type="button" id="jumpLatest" title="Jump to latest message" aria-label="Jump to latest message" hidden>↓</button>
       <form class="composer" id="composer">
         <div id="lxQueue" aria-live="polite"></div>
         <div class="composer-autocomplete" id="composerAutocomplete" role="listbox" aria-label="Composer suggestions" hidden></div>
@@ -161,7 +162,7 @@ __STYLES__
     <div class="side-panel-toolbar">
       <div class="side-panel-tabs" role="tablist" aria-label="Task side panel">
         <button class="side-panel-tab active" id="newTab" type="button" role="tab" aria-selected="true" data-side-panel-tab="launcher">New tab</button>
-        <button class="side-panel-tab" id="reviewTab" type="button" role="tab" aria-selected="false" data-side-panel-tab="review" hidden>Review <span id="changeCount">0</span></button>
+        <button class="side-panel-tab" id="reviewTab" type="button" role="tab" aria-selected="false" data-side-panel-tab="review" hidden>File changes <span id="changeCount">0</span></button>
         <button class="side-panel-tab" id="utilityTab" type="button" role="tab" aria-selected="false" data-side-panel-tab="utility" hidden></button>
       </div>
       <div class="side-panel-tools">
@@ -172,14 +173,15 @@ __STYLES__
     <span class="sr-only" id="sidePanelTitle">New tab</span>
     <section class="side-panel-launcher" id="sidePanelLauncher" role="tabpanel">
       <div class="side-panel-launcher-list">
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="review"><span class="icon-slot" data-icon="fileDiff"></span><span>Review</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="review"><span class="icon-slot" data-icon="fileDiff"></span><span>File changes</span></button>
         <button class="side-panel-launcher-action" type="button" data-side-panel-action="terminal"><span class="icon-slot" data-icon="terminal"></span><span>Terminal</span></button>
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="chromium" hidden><span class="icon-slot" data-icon="monitor"></span><span>Agent Chromium</span></button>
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="browser"><span class="icon-slot" data-icon="globe"></span><span>Browser</span></button>
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="files"><span class="icon-slot" data-icon="folderOpen"></span><span>Files</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="chromium" hidden><span class="icon-slot" data-icon="monitor"></span><span>Agent browser (Chromium)</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="browser"><span class="icon-slot" data-icon="globe"></span><span>Built-in browser</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="artifacts"><span class="icon-slot" data-icon="file"></span><span>Artifacts</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="files"><span class="icon-slot" data-icon="folderOpen"></span><span>Project files</span></button>
         <button class="side-panel-launcher-action" type="button" data-side-panel-action="preview"><span class="icon-slot" data-icon="monitor"></span><span>App preview</span></button>
         <button class="side-panel-launcher-action" type="button" data-side-panel-action="git"><span class="icon-slot" data-icon="gitBranch"></span><span>Git</span></button>
-        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-task"><span class="icon-slot" data-icon="messageSquare"></span><span>Side task</span></button>
+        <button class="side-panel-launcher-action" type="button" data-side-panel-action="side-task"><span class="icon-slot" data-icon="messageSquare"></span><span>Subagents</span></button>
       </div>
     </section>
     <section class="review-panel-content" id="reviewPanelContent" role="tabpanel" hidden>
@@ -188,11 +190,11 @@ __STYLES__
         <div class="change-list" id="changeList"><div class="panel-empty">Changes made by Codex will appear here.</div></div>
       </div>
     </section>
-    <section class="side-panel-chromium" id="chromiumPanel" role="tabpanel" hidden aria-label="Agent Chromium">
+    <section class="side-panel-chromium" id="chromiumPanel" role="tabpanel" hidden aria-label="Agent browser (Chromium)">
       <p class="browser-status" role="status"></p>
       <img alt="Live view of the agent's Chromium page" hidden>
     </section>
-    <section class="side-panel-browser" id="browserPanel" role="tabpanel" hidden aria-label="Browser">
+    <section class="side-panel-browser" id="browserPanel" role="tabpanel" hidden aria-label="Built-in browser">
       <div class="browser-toolbar">
         <div class="browser-nav" aria-label="Browser navigation">
           <button class="icon-button small" id="browserBack" type="button" title="Go back" aria-label="Go back" disabled><span class="icon-slot" data-icon="chevronLeft"></span></button>
@@ -224,7 +226,11 @@ __STYLES__
     <section class="side-panel-terminal" id="sideTerminalPanel" role="tabpanel" hidden aria-label="Terminal">
       <div class="terminal-host side-terminal-host" id="sideTerminalHost" data-connected="false"></div>
     </section>
-    <section class="side-task-panel" id="sideTaskPanel" role="tabpanel" hidden aria-label="Side tasks">
+    <section class="side-task-panel" id="artifactPanel" role="tabpanel" hidden aria-label="Artifacts">
+      <p>From loaded messages</p>
+      <div id="artifactList"></div>
+    </section>
+    <section class="side-task-panel" id="sideTaskPanel" role="tabpanel" hidden aria-label="Subagents">
       <div class="side-task-list" id="sideTaskList"><div class="side-task-empty">Side tasks started by this chat will appear here.</div></div>
     </section>
     <section class="side-panel-preview" id="previewPanel" role="tabpanel" aria-label="App preview" hidden>
@@ -275,7 +281,7 @@ __STYLES__
         </div>
       </div>
     </section>
-    <section class="side-panel-files" id="filesPanel" role="tabpanel" aria-label="Files" hidden>
+    <section class="side-panel-files" id="filesPanel" role="tabpanel" aria-label="Project files" hidden>
       <div class="workspace-entry-header" id="filesPanelHeader" hidden>
         <div class="files-panel-root" id="filesPanelRoot"></div>
         <div id="filesRootActions"></div>

@@ -140,3 +140,12 @@ describe("assistant Markdown and LaTeX rendering", () => {
       .toContain(`data-image-src="${localImageUrl(savedPath)}"`);
   });
 });
+
+test('media citations retain the download link and expose a preview',()=>{
+  for(const name of ['demo.mp4','sound.wav','report.pdf']){
+    const html=renderAssistantMarkdown('[Open]('+name+')');
+    expect(html).toContain('data-file-preview=');
+    expect(html).toContain('download="'+name+'"');
+  }
+  expect(renderAssistantMarkdown('[External](https://example.org/demo.mp4)')).not.toContain('data-file-preview=');
+});

@@ -5,6 +5,7 @@ const browser=await chromium.launch(launchOptions());
 const page=await browser.newPage({viewport:{width:1018,height:980},colorScheme:'dark'});
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
+await page.addInitScript(()=>window===window.top&&localStorage.setItem('codex-webui-locale','en'));
 await page.goto(process.env.CODEX_WEBUI_TEST_URL||'http://127.0.0.1:8899',{waitUntil:'networkidle'});
 await page.waitForFunction(()=>globalThis.__codexWebuiDebug?.state?.config?.defaultCwd);
 await page.click('#newTask');
@@ -49,6 +50,18 @@ const contextUsage=await page.evaluate(()=>{
   };
 });
 
+for(const zoom of [1,1.25]){
+  const centered=await page.evaluate(zoom=>{
+    document.body.style.zoom=String(zoom);
+    return ['.add-control','#sendButton'].every(selector=>{
+      const button=document.querySelector(selector);
+      const a=button.getBoundingClientRect(),b=button.querySelector('svg').getBoundingClientRect();
+      return Math.abs(a.left+a.right-b.left-b.right)<2&&Math.abs(a.top+a.bottom-b.top-b.bottom)<2;
+    });
+  },zoom);
+  if(!centered)throw Error('Composer icon alignment at '+zoom);
+}
+await page.evaluate(()=>document.body.style.zoom='');
 await page.click('#modelButton');
 await page.screenshot({path:artifact('composer-model-menu.png'),fullPage:false});
 const modelMain=await page.evaluate(()=>({
@@ -108,7 +121,7 @@ if(errors.length
   ||!contextUsage.beforeDictation
   ||/^GPT-/i.test(home.triggerText||'')
   ||!modelFilter.hasNonGpt
-  ||home.trigger.border!=='0px'
+  ||home.trigger.border!=='1px'
   ||modelMain.title!=='Reasoning'
   ||modelMain.effortRows.length<1
   ||!/Model/i.test(modelMain.modelRow||'')

@@ -22,6 +22,7 @@ async function waitForTerminalOutput(kind,expected){
     throw new Error(`${kind} terminal did not render ${expected}. Current output:\n${output}`,{cause:error});
   }
 }
+await page.addInitScript(()=>window===window.top&&localStorage.setItem('codex-webui-locale','en'));
 await page.goto(base,{waitUntil:'networkidle'});
 await page.waitForFunction(()=>globalThis.__codexWebuiDebug?.notify);
 await page.click('#toggleSidePanel');
@@ -60,10 +61,13 @@ const independentTerminals=await page.evaluate(()=>{
   };
 });
 
+await page.evaluate(()=>{globalThis.__codexWebuiDebug.state.active={id:'parent-thread',name:'Root',cwd:globalThis.__codexWebuiDebug.state.config.defaultCwd}});
 await page.evaluate(()=>globalThis.__codexWebuiDebug.notify('item/started',{turnId:'side-task-turn',item:{id:'spawn-side-task',type:'collabAgentToolCall',tool:'spawnAgent',status:'inProgress',senderThreadId:'parent-thread',receiverThreadIds:['child-thread'],prompt:'Inspect the browser compatibility issue.',model:'gpt-5.6-terra',reasoningEffort:'medium',agentsStates:{'child-thread':{status:'running',message:'Checking redirects'}}}}));
 await page.click('#openSidePanelTab');
 await page.click('[data-side-panel-action="side-task"]');
 await page.waitForFunction(()=>document.querySelector('#sideTaskList .side-task-card'));
+const roles=await page.locator('#sideTaskList .agent-role').allTextContents();
+if(roles.join('|')!=='Subagent|Parent agent')throw Error('Incorrect family: '+roles.join('|'));
 const sideTask=await page.evaluate(()=>({
   panelVisible:!document.querySelector('#sideTaskPanel').hidden,
   title:document.querySelector('#utilityTab').textContent.trim(),
@@ -86,7 +90,14 @@ await page.evaluate(()=>{
     });
   }};
 });
-await page.click('.side-task-card');
+await page.evaluate(()=>{
+  const api=globalThis.__codexWebuiDebug;
+  api.state.agentFamily={current:{threadId:'parent-thread',parentThreadId:'grandparent'},parent:{threadId:'grandparent',agentPath:'Supervisor',status:'idle'}};
+  api.notify('item/started',{turnId:'side-task-turn',item:{id:'live-child',type:'subAgentActivity',agentThreadId:'child-thread',status:'running'}});
+});
+const nested=await page.locator('#sideTaskList [aria-current] .agent-role').innerText();
+if(!nested.includes('Subagent')||!nested.includes('Parent of child-thread'))throw Error(nested);
+await page.click('#sideTaskList [data-thread-id="child-thread"]');
 await page.waitForFunction(()=>globalThis.__codexWebuiDebug.state.active?.id==='child-thread'&&document.querySelector('.assistant-response .message-text')?.textContent.includes('Child task result'));
 const sideTaskNavigation=await page.evaluate(()=>({
   activeId:globalThis.__codexWebuiDebug.state.active?.id,
@@ -122,7 +133,7 @@ console.log(JSON.stringify({terminal,independentTerminals,sideTask,sideTaskNavig
 await browser.close();
 if(errors.length||!terminal.panelVisible||!terminal.hostVisible||terminal.connected!=='true'||terminal.title!=='Terminal'||!terminal.hasOutputLine)process.exit(1);
 if(!independentTerminals.sideHasSide||independentTerminals.sideHasBottom||!independentTerminals.bottomHasBottom||independentTerminals.bottomHasSide)process.exit(1);
-if(!sideTask.panelVisible||sideTask.title!=='Side tasks'||sideTask.taskTitle!=='gpt-5.6-terra'||sideTask.taskBody!=='Checking redirects'||sideTask.taskStatus!=='running')process.exit(1);
+if(!sideTask.panelVisible||sideTask.title!=='Subagents'||sideTask.taskTitle!=='gpt-5.6-terra'||sideTask.taskBody!=='Checking redirects'||sideTask.taskStatus!=='Running')process.exit(1);
 if(sideTaskNavigation.activeId!=='child-thread'||sideTaskNavigation.storedId!=='child-thread'||sideTaskNavigation.heading!=='gpt-5.6-terra'||sideTaskNavigation.response!=='Child task result')process.exit(1);
 if(failedSideTaskNavigation.activeId!=='child-thread'||failedSideTaskNavigation.storedId!=='child-thread'||failedSideTaskNavigation.heading!=='gpt-5.6-terra'||!failedSideTaskNavigation.toast.includes('Unexpected RPC thread/read')||failedSideTaskNavigation.disabled||failedSideTaskNavigation.busy!==null)process.exit(1);
 if(!restoredTerminal.panelVisible||!restoredTerminal.hasOutputLine)process.exit(1);

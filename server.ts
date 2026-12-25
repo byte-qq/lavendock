@@ -28,7 +28,7 @@ import { rpcErrorPayload } from "./public/bridge-errors.js";
 import { createTerminalSession, normalizeTerminalResize, resolveTerminalCwd } from "./terminal-service.js";
 import { readWorkspaceContext } from "./workspace-context.js";
 import { searchWorkspaceFiles } from "./file-search.js";
-import { resolveLocalFile } from "./file-service.js";
+import { resolveLocalFile, previewMime, byteRange } from "./file-service.js";
 import { resolveLocalImage } from "./image-service.js";
 import { createSidebarProjects } from "./sidebar-projects.js";
 import { LiveSessionStore } from "./live-session-service.js";
@@ -379,6 +379,7 @@ async function dispatchBrowserMessage(message: any) {
       const params = message.params || {};
       if (message.method === "turn/start" || message.method === "turn/steer") validateUploadedImages(params.input);
       const result = message.method === "host/search" ? await desk.search(params)
+        : message.method === "host/messageTimes" ? await desk.messageTimes(params,threadPaths)
         : message.method === "host/inspect" ? await desk.inspect(params)
         : message.method === "host/queue" ? await desk.queue(params)
         : message.method === "host/preferences" ? preferences(params)
@@ -933,9 +934,10 @@ const server = createServer(async (req, res) => {
     }
     return;
   }
-  if (url.pathname === "/api/files/download") {
-    if (req.method !== "GET") {
-      res.writeHead(405, { "content-type": "application/json; charset=utf-8", allow: "GET", "cache-control": "no-store" });
+  if (url.pathname === "/api/files/download" || url.pathname === "/api/files/preview") {
+    const preview = url.pathname.endsWith("/preview");
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      res.writeHead(405, { "content-type": "application/json; charset=utf-8", allow: "GET, HEAD", "cache-control": "no-store" });
       res.end(JSON.stringify({ error: "Method not allowed" }));
       return;
     }
@@ -945,6 +947,29 @@ const server = createServer(async (req, res) => {
         home: homeDir,
         allowedRoots: fileRoots,
       });
+      if (preview) {
+        const mime = previewMime(file);
+        const range = byteRange(req.headers.range, file.size);
+        if (!range) {
+          res.writeHead(416, {"content-range": "bytes */" + file.size, "cache-control": "no-store"});
+          res.end();
+          return;
+        }
+        const {start, end} = range;
+        if (req.headers.range) res.setHeader("content-range", `bytes ${start}-${end}/${file.size}`);
+        res.writeHead(req.headers.range ? 206 : 200, {
+          "content-type": mime, "content-disposition": `inline; filename*=UTF-8''${encodeContentDispositionFilename(file.filename)}`, "accept-ranges": "bytes",
+          "content-length": String(end - start + 1), "cache-control": "no-store",
+          "x-content-type-options": "nosniff", "cross-origin-resource-policy": "same-origin",
+          "content-security-policy": "default-src 'none'; object-src 'self'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'"
+        });
+        if (req.method === "HEAD") { res.end(); return; }
+        const stream = createReadStream(file.path, {start,end});
+        stream.on("error", () => res.destroy());
+        res.on("close", () => stream.destroy());
+        stream.pipe(res);
+        return;
+      }
       res.writeHead(200, {
         "content-type": "application/octet-stream",
         "content-length": String(file.size),
@@ -953,6 +978,7 @@ const server = createServer(async (req, res) => {
         "cross-origin-resource-policy": "same-origin",
         "x-content-type-options": "nosniff",
       });
+      if (req.method === "HEAD") { res.end(); return; }
       const stream = createReadStream(file.path);
       stream.on("error", () => res.destroy());
       req.on("aborted", () => stream.destroy());

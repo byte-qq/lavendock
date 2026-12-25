@@ -10,6 +10,8 @@ Lavendock is a self-hosted web interface for Codex CLI. Open Codex chats from a 
 
 ## Features
 
+- **Chat navigation.** The time on the left shows how long ago the last message arrived. Hover for the exact date. On desktop, drag the scrollbar on the left to move through loaded messages. Older messages load near the top. Use the down arrow to follow the latest reply. The Subagents panel shows parents and children.
+- **Artifacts.** Find local links, generated images and changed files from loaded messages. Load earlier messages for more results or jump to the source. Preview images, PDFs and browser-supported audio and video from chat, artifacts or project files. Use Download when a format is unavailable.
 - **Codex conversations.** Watch responses and command output as they arrive, reopen chat history, and search or pin chats grouped by project. Choose a model and reasoning effort, attach images, and read Markdown, code, math, and generated images in the conversation.
 - **Control a running task.** Queue a follow-up for later or use **Send now** to add it to the active turn. Answer interactive questions by choosing an option or typing a reply. Review command and file-change approval requests, and see context usage in the composer.
 - **Goals, agent tasks, and scheduling.** Use `/goal` to set, pause, or resume a conversation goal. Start independent tasks in parallel and track delegated agents, statuses, and pending approvals in the task panel. Schedule one-off or daily runs with a project, prompt, and model.

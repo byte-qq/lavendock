@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { resolveLocalFile } from "../file-service.js";
+import { resolveLocalFile, previewMime, byteRange } from "../file-service.js";
 
 describe("local agent file download boundary", () => {
   test("resolves absolute, relative, file URL and sandbox file references inside an allowed root", () => {
@@ -43,4 +43,19 @@ describe("local agent file download boundary", () => {
       rmSync(outside, { recursive: true, force: true });
     }
   });
+});
+
+test('typed previews require a matching header and support single byte ranges',()=>{
+  const root=mkdtempSync(join(tmpdir(),'preview-'));
+  try {
+    const path=join(root,'report.pdf');
+    writeFileSync(path,'<html>not a PDF</html>');
+    expect(()=>previewMime(resolveLocalFile(path,{allowedRoots:[root]}))).toThrow();
+    writeFileSync(path,'%PDF-1.7\n');
+    expect(previewMime(resolveLocalFile(path,{allowedRoots:[root]}))).toBe('application/pdf');
+    expect(byteRange('bytes=-3',10)).toEqual({start:7,end:9});
+    expect(byteRange('bytes=4-',10)).toEqual({start:4,end:9});
+    expect(byteRange('bytes=2-25',10)).toEqual({start:2,end:9});
+    for(const range of ['bytes=10-','bytes=6-1','bytes=-0','bytes=0-2,4-5'])expect(byteRange(range,10)).toBeNull();
+  }finally{rmSync(root,{recursive:true,force:true})}
 });

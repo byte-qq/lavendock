@@ -105,6 +105,7 @@ async function capture(browser, locale, copy) {
         primary: { windowDurationMins: 300, usedPercent: 28 },
         secondary: { windowDurationMins: 10080, usedPercent: 14 },
       } },
+      'host/messageTimes': Object.fromEntries(threads.map(thread=>[thread.id,thread.updatedAt*1000])),
       'host/inspect': { agents: [] },
       'host/preferences': { revision: 1, entries: [] },
       'host/queue': [],

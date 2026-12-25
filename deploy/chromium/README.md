@@ -1,5 +1,9 @@
 # Agent Chromium
 
+`browser_close` closes the current Playwright tab. Other tabs and the shared Chromium worker stay available. Closing the right panel only stops the viewer.
+
+To run the regression test, start a disposable worker on loopback in the same network namespace as the test. Set `LEZI_CHROMIUM_URL` to `http://127.0.0.1:8910` and provide the worker's temporary `LEZI_CHROMIUM_TOKEN`. Run `ISOLATED_CHROMIUM_TEST=1 node tests/chromium-close.e2e.mjs` with dependencies installed. The test navigates and closes tabs. Use a fresh browser profile with no other clients.
+
 Lezi exposes **Agent Chromium** in the right panel when the browser service is configured. Codex launches the included Playwright MCP client as `lezi_chromium`. The panel updates its view from the same headless Chromium instance while visible.
 
 Build the browser image from the project root:

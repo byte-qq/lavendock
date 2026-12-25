@@ -108,3 +108,37 @@ test('preferences survive restart and imports cannot overwrite another device’
     assert.throws(()=>first({action:'model',threadId:'two',model:{model:''}}));
   }finally{rmSync(home,{recursive:true,force:true})}
 });
+
+test('message times ignore tool updates, bound journal reads and refresh changed files',async()=>{
+  const root=mkdtempSync(join(tmpdir(),'timeline-'));
+  try{
+    const path=join(root,'thread.jsonl'),paths=new Map([['chat',path],['other',join(root,'..','outside')]]);
+    const api=desktop({root:()=>root,safe:join});
+    const line=(type,n)=>JSON.stringify({type:'event_msg',timestamp:new Date(n).toISOString(),payload:{type}})+'\n';
+    writeFileSync(path,line('user_message',1000)+line('token_count',2000));
+    assert.deepEqual(await api.messageTimes({ids:['chat','other','absent']},paths),{chat:1000});
+    writeFileSync(path,line('agent_message',3000)+'{');
+    assert.deepEqual(await api.messageTimes({ids:['chat']},paths),{chat:3000});
+    writeFileSync(path,line('user_message',4000)+'x'.repeat(140000));
+    assert.deepEqual(await api.messageTimes({ids:['chat']},paths),{chat:null});
+    await assert.rejects(api.messageTimes({ids:Array(41)},paths));
+  }finally{rmSync(root,{recursive:true})}
+});
+
+test('inspect describes the current agent, its parent and direct children only',async()=>{
+  const threads=[{id:'p'},{id:'a',parentThreadId:'p'},{id:'b',parentThreadId:'a'}];
+  const api=desktop({request:async(method,params)=>{
+    if(method==='thread/list')return {data:threads};
+    if(method==='thread/read'){
+      assert.equal(params.includeTurns,false);
+      return {thread:threads.find(t=>t.id===params.threadId)};
+    }
+    return {data:[]};
+  }});
+  const result=await api.inspect({threadId:'a'});
+  assert.equal(result.parent.threadId,'p');
+  assert.equal(result.current.parentThreadId,'p');
+  assert.deepEqual(result.agents.map(c=>[c.threadId,c.parentThreadId]),[['b','a']]);
+  threads.shift();
+  assert.equal((await api.inspect({threadId:'a'})).parent.status,'notFound');
+});

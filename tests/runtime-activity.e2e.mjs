@@ -7,6 +7,7 @@ const browser=await chromium.launch(launchOptions());
 const page=await browser.newPage({viewport:{width:1180,height:820},colorScheme:'dark'});
 const errors=[];
 page.on('pageerror',error=>errors.push(error.message));
+await page.addInitScript(()=>window===window.top&&localStorage.setItem('codex-webui-locale','en'));
 await page.goto(base,{waitUntil:'networkidle'});
 await page.waitForFunction(()=>globalThis.__codexWebuiDebug?.notify);
 
@@ -168,6 +169,8 @@ const recovered=await page.evaluate(()=>({
   reviewSource:globalThis.__codexWebuiDebug.state.activeReview?.source,
 }));
 await page.evaluate(()=>{
+  // A fresh navigation resets follow mode after inspecting older activity.
+  globalThis.__codexWebuiDebug.startNewTask();
   const root=document.querySelector('#conversation'),filler=document.createElement('div');
   filler.style.height='2400px';
   filler.dataset.openThreadScrollFixture='';

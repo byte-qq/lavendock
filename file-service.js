@@ -1,4 +1,4 @@
-import { lstatSync, realpathSync, statSync } from "node:fs";
+import { openSync, readSync, closeSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,4 +51,30 @@ export function resolveLocalFile(input, {
   const size = statSync(path).size;
   if (size > maxBytes) throw new Error("File is too large");
   return { path, size, filename: basename(path) };
+}
+
+export function previewMime(file) {
+  const fd = openSync(file.path, 'r');
+  const bytes = Buffer.alloc(64);
+  let head;
+  try { head = bytes.toString('latin1', 0, readSync(fd, bytes, 0, bytes.length, 0)); }
+  finally { closeSync(fd); }
+  const ext = file.filename.split('.').pop().toLowerCase();
+  if (ext === 'pdf' && /^%PDF-\d\.\d/.test(head)) return 'application/pdf';
+  if (ext === 'wav' && /^RIFF[\s\S]{4}WAVE/.test(head)) return 'audio/wav';
+  if (ext === 'mp3' && (head.startsWith('ID3') || (bytes[0]===255 && (bytes[1]&224)===224))) return 'audio/mpeg';
+  if (ext === 'ogg' && head.startsWith('OggS')) return 'audio/ogg';
+  if (ext === 'flac' && head.startsWith('fLaC')) return 'audio/flac';
+  if (ext === 'webm' && head.startsWith('\x1aE\xdf\xa3') && head.includes('webm')) return 'video/webm';
+  if (['m4a','mp4'].includes(ext) && head.slice(4,8)==='ftyp') return ext==='m4a'?'audio/mp4':'video/mp4';
+  throw Error('Unsupported file');
+}
+
+export function byteRange(header, size) {
+  if (header == null) return {start:0,end:size-1};
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header);
+  if (!match || (!match[1] && !match[2])) return null;
+  const start = match[1] ? Number(match[1]) : Math.max(0, size-Number(match[2]));
+  const end = match[1] && match[2] ? Math.min(size-1,Number(match[2])) : size-1;
+  return start <= end ? {start,end} : null;
 }

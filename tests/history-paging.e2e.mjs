@@ -61,6 +61,7 @@ try {
     });
     socket.send(JSON.stringify({ type: 'bridge/status', status: 'connected' }));
   });
+  await page.addInitScript(()=>window===window.top&&localStorage.setItem('codex-webui-locale','en'));
   await page.goto(base);
   await page.waitForFunction(() => globalThis.__codexWebuiDebug?.state.threads.length);
   const open = id => page.evaluate(id => globalThis.__codexWebuiDebug.openThread(id), id);
@@ -108,6 +109,30 @@ try {
   assert.deepEqual(await ids(), Array.from({ length: 12 }, (_, i) => 'turn-' + (i + 1)));
   assert.match(await root.locator('[data-turn-id="turn-12"]').textContent(), /live/);
 
+  await page.click('#jumpLatest');
+  await page.waitForFunction(()=>document.querySelector('#jumpLatest').hidden);
+  await root.hover();
+  await page.mouse.wheel(0,-450);
+  await page.locator('#jumpLatest').waitFor();
+  const reading=await root.evaluate(root=>root.scrollTop);
+  await page.evaluate(()=>{
+    const api=globalThis.__codexWebuiDebug;
+    api.scrollOpenedThreadToBottom();
+    api.notify('item/agentMessage/delta',{turnId:'turn-12',itemId:'follow-test',delta:'more content '.repeat(60)});
+  });
+  await page.waitForTimeout(100);
+  assert(Math.abs(await root.evaluate(root=>root.scrollTop)-reading)<2);
+  await page.click('#jumpLatest');
+  const touch=await page.context().newCDPSession(page);
+  const point=y=>({x:180,y});
+  await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point(160)]});
+  for(const y of [190,230,270,300]){
+    await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[point(y)]});
+    await page.waitForTimeout(50);
+  }
+  await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await page.locator('#jumpLatest').waitFor({timeout:3000});
+  await page.click('#jumpLatest');
   const gap = await root.evaluate(async root => {
     const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
     root.scrollTop = 300;
@@ -139,7 +164,7 @@ try {
   });
   assert.equal((await ids()).length, 5);
   assert.equal(await page.locator('#changeList .review-file').count(), 0);
-  assert.equal(await page.locator('#sideTaskList .side-task-card').count(), 1);
+  assert.equal(await page.locator('#sideTaskList .side-task-card:not([aria-current])').count(), 1);
   const start = await anchorOffset(true);
   await root.locator('[data-turn-id="turn-3"]').waitFor();
   assert(Math.abs(await anchorOffset(false) - start) < 2);
@@ -174,9 +199,9 @@ try {
     return root.scrollTop - top;
   });
   assert.equal(moved, 0, 'A user scroll must release the previous anchor');
-  assert.equal(await page.locator('#sideTaskList .side-task-card').count(), 2);
+  assert.equal(await page.locator('#sideTaskList .side-task-card:not([aria-current])').count(), 2);
   assert.deepEqual(await page.evaluate(() => globalThis.__codexWebuiDebug.state.sideTasks.get('child')), {
-    threadId: 'child', agentPath: 'ui-researcher', prompt: 'Check UI', model: 'test-model',
+    threadId: 'child', parentThreadId:'panels', agentPath: 'ui-researcher', prompt: 'Check UI', model: 'test-model',
     reasoningEffort: 'medium', status: 'completed', message: 'Looks good'
   });
   await page.click('#reviewTab');

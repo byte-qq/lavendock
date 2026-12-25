@@ -59,6 +59,7 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
     let rows=[];
     if(ids.length)try{rows=(await rpc('host/search',{ids})).data}catch{if(loadId===pinLoadId)toast('Could not load pinned chats')}
     if(loadId!==pinLoadId)return;
+    if(!rows.length&&!older.length)return;
     older=rows;
     renderThreads();
   }
@@ -143,6 +144,7 @@ export function desktopUI({state,rpc,renderThreads,renderSideTasks,updateEfforts
     try{
       const data=await rpc('host/inspect',{threadId});
       if(key!==requestId||threadId!==state.active?.id)return;
+      state.agentFamily=data.current?{current:data.current,parent:data.parent}:null;
       if(data.tokens)totals.set(threadId,data.tokens);
       for(const a of data.agents){
         const prev=state.sideTasks.get(a.threadId)||{};

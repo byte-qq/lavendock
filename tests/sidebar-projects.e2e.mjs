@@ -7,6 +7,32 @@ try {
   const page = await browser.newPage({viewport: {width: 1280, height: 800}});
   await page.goto(process.env.CODEX_WEBUI_TEST_URL || 'http://127.0.0.1:8899', {waitUntil: 'networkidle'});
   await page.waitForFunction(() => globalThis.__codexWebuiDebug?.state.connected);
+  await page.evaluate(async()=>{
+    const api=globalThis.__codexWebuiDebug;
+    const cwd=api.state.config.defaultCwd;
+    const threads=Array.from({length:60},(_,i)=>({id:'clock-'+i,cwd,name:'Row '+i}));
+    const original=api.state.ws;
+    const transport=api.state.transport;
+    api.state.transport='ws';
+    api.state.ws={readyState:WebSocket.OPEN,send(raw){
+      const {id,method,params}=JSON.parse(raw);
+      const result=method==='thread/list'?{data:threads}:method==='host/messageTimes'?
+        Object.fromEntries(params.ids.map(key=>[key,Date.now()-1800000])):{data:[]};
+      queueMicrotask(()=>{api.state.pending.get(id)?.resolve(result);api.state.pending.delete(id)});
+    }};
+    await api.loadInitial();
+    const row=document.querySelector('[data-id="clock-30"]');
+    row.focus();
+    await new Promise(resolve=>setTimeout(resolve,450));
+    const top=document.querySelector('.sidebar-scroll').scrollTop;
+    if(!top||row.querySelector('time').textContent!=='30min')throw Error('Missing relative time');
+    api.notify('thread/status/changed',{threadId:'clock-30',status:{type:'active'}});
+    if(row.querySelector('.thread-working-spinner').hidden)throw Error('Missing spinner');
+    await api.loadInitial();
+    if(document.activeElement.dataset.id!=='clock-30'||document.querySelector('.sidebar-scroll').scrollTop!==top)throw Error('Lost row focus or position');
+    api.state.ws=original;
+    api.state.transport=transport;
+  });
   const results = await page.evaluate(async () => {
     const api = globalThis.__codexWebuiDebug, {state} = api;
     const cwd = state.config.defaultCwd;

@@ -5,6 +5,23 @@ export const LOCALE_PREFERENCES = Object.freeze(["ru", "system", "zh-CN", "en"])
 const ZH_CN = Object.create(null);
 
 Object.assign(ZH_CN, {
+  "Related agent": "关联智能体",
+  "Artifacts": "成果文件",
+  "From loaded messages": "来自已加载的消息",
+  "No artifacts yet": "暂无成果文件",
+  "Show message": "查看消息",
+  "Preview unavailable. Download to open this file.": "无法预览，请下载后打开。",
+  "File unavailable": "文件不可用",
+  "Jump to latest message": "跳至最新消息",
+  "File changes": "文件更改",
+  "Project files": "项目文件",
+  "Built-in browser": "内置浏览器",
+  "Agent browser (Chromium)": "智能体浏览器 (Chromium)",
+  "Subagents": "子智能体",
+  "Parent agent": "父智能体",
+  "Subagent": "子智能体",
+  "Parent of {name}": "{name} 的父智能体",
+  "Current chat": "当前聊天",
   "Only loaded messages are included.": "仅显示已加载消息中的结果。",
   "Load earlier messages": "加载更早的消息",
   "Loading earlier messages…": "正在加载更早的消息…",

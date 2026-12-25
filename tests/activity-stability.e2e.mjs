@@ -64,6 +64,25 @@ try {
     }));
     assert.equal(await holder.evaluate(node => Boolean(node.querySelector(':scope > .icon-slot'))), true);
     assert.equal(await holder.locator('.icon-slot').evaluate(icon => icon.getAnimations().length), 0);
+    const stability=await page.evaluate(()=>{
+      const api=globalThis.__codexWebuiDebug,threadId=api.state.active.id;
+      const message={type:'agentMessage',id:'intro',text:'Progress',phase:'commentary'};
+      api.syncTurnSnapshot({id:'calls',status:'inProgress',items:[message]});
+      const text=api.state.items.get('intro').querySelector('.message-text').firstChild;
+      const items=[message];
+      const heights=[];
+      for(let n=0;n<6;n++){
+        const item={id:'call-'+n,type:'commandExecution',command:'echo hello',status:'completed',exitCode:0};
+        api.notify('item/started',{threadId,turnId:'calls',item});
+        api.notify('item/completed',{threadId,turnId:'calls',item});
+        items.push(item);
+        api.syncTurnSnapshot({id:'calls',status:'inProgress',items});
+        heights.push(api.state.turns.get('calls').offsetHeight);
+      }
+      return {stable:text.isConnected,heights};
+    });
+    assert(stability.stable);
+    assert(stability.heights.every((h,i,a)=>i===0||h>=a[i-1]));
     await page.close();
   }
   console.log('Activity rows, output and animations stay mounted across turn snapshots');

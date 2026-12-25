@@ -40,6 +40,15 @@ export function stripAgentInternalMarkup(value = "") {
   return cleaned === source ? source : cleaned.trimEnd();
 }
 
+export function previewKind(path){
+  if(IMAGE_EXTENSION.test(path))return 'image';
+  if(/\.pdf$/i.test(path))return 'pdf';
+  if(/\.(?:wav|mp3|ogg|flac|m4a)$/i.test(path))return 'audio';
+  if(/\.(?:webm|mp4)$/i.test(path))return 'video';
+  if(/\.(?:docx?|pptx?|xlsx?|od[tps]|zip|rar|tar|gz|7z|svg|bin|exe|iso|wasm)$/i.test(path))return 'download';
+  if(TEXT_PREVIEW_EXTENSION.test(path))return 'text';
+  return '';
+}
 const TEXT_PREVIEW_EXTENSION = /(?:\.(?:md|markdown|txt|log(?:\.\d+)?|csv|tsv|jsonl?|ya?ml|toml|ini|xml|html?|css|scss|[cm]?js|tsx?|jsx|py|rb|go|rs|java|kt|c|cpp|h|hpp|sh|bash|zsh|sql|diff|patch)|(?:^|\/)(?:Dockerfile|Makefile))$/i;
 const MARKDOWN_EXTENSION = /\.(?:md|markdown)$/i;
 
@@ -51,7 +60,7 @@ export function parseFileReference(href = "") {
   if (!match) return null;
   const absoluteOrExplicit = /^(?:\/|~\/|\.{1,2}\/|[A-Za-z]:[\\/])/.test(match[1]);
   if (!absoluteOrExplicit && (/^[a-z][a-z0-9+.-]*:/i.test(match[1]) ||
-    (!IMAGE_EXTENSION.test(match[1]) && !TEXT_PREVIEW_EXTENSION.test(match[1])))) return null;
+    !previewKind(match[1]))) return null;
   return {
     path: match[1],
     lineStart: match[2] ? Number(match[2]) : null,
@@ -144,7 +153,7 @@ function renderFileReference(reference, label, cwd) {
     const title = `View ${reference.path}${suffix}`;
     return `<a class="file-citation image-citation" href="#file-reference" data-file-reference="${escapeHtml(reference.path)}" data-image-src="${escapeHtml(localImageUrl(reference.path, cwd))}" data-image-title="${escapeHtml(imageTitle(reference.path))}" data-image-path="${escapeHtml(reference.path)}"${reference.lineStart == null ? "" : ` data-file-line-start="${reference.lineStart}"`}${reference.lineEnd == null ? "" : ` data-file-line-end="${reference.lineEnd}"`} title="${escapeHtml(title)}">${label}</a>`;
   }
-  const preview = TEXT_PREVIEW_EXTENSION.test(reference.path);
+  const preview = Boolean(previewKind(reference.path));
   const url = escapeHtml(localDownloadUrl(reference.path, cwd));
   const previewAttributes = preview ? ` data-file-preview="${url}"${MARKDOWN_EXTENSION.test(reference.path) ? ' data-file-markdown' : ''}` : "";
   if (reference.lineStart == null) {
