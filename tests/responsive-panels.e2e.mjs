@@ -109,6 +109,69 @@ for(const width of [320,360]){
   await page.close();
 }
 
+{
+  const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await page.goto(process.env.CODEX_WEBUI_TEST_URL || 'http://127.0.0.1:8899', {waitUntil:'networkidle'});
+  for (const width of [390,320,360,412,585,720]) {
+    await page.setViewportSize({width,height:844});
+    const header = await page.evaluate(async () => {
+      const title = document.querySelector('#threadTitle');
+      const path = document.querySelector('#threadPath');
+      title.textContent = 'бро, чекни последний пост тибо, на нашей улице будет праздник';
+      path.hidden = false;
+      path.querySelector('span').textContent = '/workspace/work/long-project-name';
+      await document.fonts.ready;
+      await Promise.all(document.querySelector('.topbar').getAnimations().map(a => a.finished));
+      const bar = document.querySelector('.topbar').getBoundingClientRect();
+      const items = [title,path,...document.querySelectorAll('.topbar button:not([hidden])')];
+      return {
+        fits: items.every(el => !el.clientHeight || el.getBoundingClientRect().bottom <= bar.bottom),
+        titleWidth:title.clientWidth,
+        overflow:getComputedStyle(title).textOverflow,
+        pageWidth:document.documentElement.scrollWidth,
+      };
+    });
+    assert(header.fits && header.titleWidth > 40 && header.pageWidth <= width, JSON.stringify({width,header}));
+    assert.equal(header.overflow,'ellipsis');
+    await page.tap('#toggleSidebar');
+    await page.locator('#openAgentPanel').tap({trial:true,timeout:3000});
+    const menuFits = await page.evaluate(() => {
+      const first = document.querySelector('#openAgentPanel').getBoundingClientRect();
+      return first.top >= document.querySelector('.topbar').getBoundingClientRect().bottom &&
+        [...document.querySelectorAll('.topbar button, #threadTitle')].every(el => el.getBoundingClientRect().bottom <= first.top);
+    });
+    assert(menuFits, 'Header overlaps sidebar at ' + width);
+    await page.tap('#toggleSidebar');
+    for (const project of [false,true]) {
+      const layout = await page.evaluate(project => {
+        const el = id => document.getElementById(id);
+        el('composerProjectButton').hidden = !project;
+        el('modelLabel').textContent = '6.3-Astra';
+        el('effortLabel').textContent = 'Средняя';
+        const controls = [...document.querySelectorAll('.composer-footer button')]
+          .filter(b => b.clientWidth && !b.closest('[role=menu]'))
+          .map(b => b.getBoundingClientRect());
+        const effort = el('effortLabel').getBoundingClientRect();
+        const model = el('modelLabel').getBoundingClientRect();
+        return {
+          separated: controls.every((b,i) => b.right <= innerWidth && (!i || b.left >= controls[i-1].right)),
+          inline: !effort.width || (effort.left >= model.right && effort.top < model.bottom),
+          effort: effort.width, model:model.width,
+        };
+      },project);
+      assert(layout.separated && layout.inline && layout.model > 0, JSON.stringify({width,project,layout}));
+      if (!project && width >= 390) assert(layout.effort > 0);
+    }
+  }
+  await page.setViewportSize({width:360,height:800});
+  await page.goto(new URL('/settings/general-settings',page.url()).href,{waitUntil:'networkidle'});
+  await page.tap('#settingsMobileBack',{timeout:3000});
+  await page.waitForFunction(() => document.activeElement.id === 'closeSettingsNav',null,{timeout:3000});
+  await page.tap('#settingsSearch');
+  assert.equal(await page.evaluate(() => document.activeElement.id),'settingsSearch');
+  await page.close();
+}
+
 await browser.close();
 console.log(JSON.stringify(results,null,2));
 const sync=results.find(result=>result.breakpointSync)?.breakpointSync;

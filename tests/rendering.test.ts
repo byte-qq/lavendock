@@ -10,6 +10,22 @@ describe("assistant Markdown and LaTeX rendering", () => {
     expect(html).toContain("const x = 1 &lt; 2;");
   });
 
+  test("keeps a streamed prompt visible as its four-backtick fence closes", () => {
+    const prompt = "You are a software architecture cartographer.\n\n## Map\n- <module>\n- `symbol`";
+    for (const suffix of ["", "`", "``", "```", "````", "````\n\nNext"]) {
+      const html = renderAssistantMarkdown("Intro\n\n````text\n" + prompt + "\n" + suffix);
+      expect(html).toContain(prompt.replace("<module>", "&lt;module&gt;"));
+      expect(html).not.toContain("CODEX0");
+      if (suffix.endsWith("Next")) expect(html).toContain("<p>Next</p>");
+    }
+  });
+
+  test("shorter fences stay literal and a longer fence closes the block", () => {
+    const html = renderAssistantMarkdown("````md\r\n```js\r\n$x$\r\n```\r\n`````\r\n\r\nDone");
+    expect(html).toContain('<code class="language-md">```js\n$x$\n```</code>');
+    expect(html).toContain("<p>Done</p>");
+  });
+
   test("renders inline and display LaTeX with KaTeX markup", () => {
     const html = renderAssistantMarkdown("Inline $E=mc^2$ and display:\n\n$$\\int_0^1 x^2 dx$$");
     expect(html).toContain('class="katex"');

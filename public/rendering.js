@@ -229,10 +229,15 @@ const renderFormula = (formula, displayMode, protectedBlocks) => stash(
 );
 
 function renderMath(source, protectedBlocks = []) {
-  let text = source.replace(/```([\w+-]*)\n([\s\S]*?)```/g, (_, lang, code) => stash(
-    protectedBlocks,
-    `<pre><code class="language-${escapeHtml(lang || "text")}">${escapeHtml(code.replace(/\n$/, ""))}</code></pre>`,
-  ));
+  // Match the entire opening fence. While streaming, protect the body up to
+  // the end of the received text until an equally long or longer fence arrives.
+  const fence = /^([ \t]*)(`{3,})([^`\n]*)\n([\s\S]*?)(?:^[ \t]*\2`*[ \t]*$|(?![\s\S]))/gm;
+  let text = source.replace(/\r\n?/g, "\n").replace(fence, (_, indent, delimiter, info, code) => {
+    const lang = info.trim().split(/\s+/, 1)[0] || "text";
+    return indent + stash(protectedBlocks,
+      `<pre><code class="language-${escapeHtml(lang)}">${escapeHtml(code.replace(/\n$/, ""))}</code></pre>`,
+    );
+  });
   text = text.replace(/`([^`\n]+)`/g, (_, code) => stash(protectedBlocks, `<code>${escapeHtml(code)}</code>`));
   // Codex also emits \(...\) and \[...\], which Markdown would otherwise strip the
   // backslashes from. Stash them before parsing so KaTeX owns the formula. A leading

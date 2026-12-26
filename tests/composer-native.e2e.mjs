@@ -91,6 +91,11 @@ const solEfforts=await page.locator('#modelMenu .model-effort-row').allTextConte
 await page.keyboard.press('Escape');
 await page.screenshot({path:artifact('composer-native.png'),fullPage:false});
 await page.setViewportSize({width:390,height:844});
+// Measure after the sidebar has finished collapsing into the mobile layout.
+await page.waitForFunction(() => document.documentElement.classList.contains('mobile-device'));
+await page.evaluate(() => Promise.all(document.querySelector('.app-shell').getAnimations()
+  .filter(animation => animation.transitionProperty === 'grid-template-columns')
+  .map(animation => animation.finished)));
 const mobileModel=await page.evaluate(()=>{
   const label=document.querySelector('#modelLabel'),trigger=document.querySelector('#modelButton'),rect=label?.getBoundingClientRect();
   return {
