@@ -753,7 +753,6 @@ details[open]>summary .files-tree-chevron{transform:rotate(90deg)}
 .account-button{min-width:0;flex:1;height:30px;gap:8px;padding:0 8px;border-radius:10px;color:var(--app-text)}
 .account-button:hover,.account-button[aria-expanded=true]{background:var(--app-hover)}
 .account-button .account-avatar{width:20px;height:20px;min-width:20px}
-.account-button .account-avatar img{width:20px;height:20px}
 .account-settings-icon{border-radius:0;overflow:visible;background:transparent;color:var(--app-text-secondary)}
 .account-settings-icon .icon-slot,.account-settings-icon .icon-slot svg{width:16px;height:16px;min-width:16px}
 .account-button-copy{min-width:0;flex:1;display:flex;flex-direction:column;gap:0;overflow:hidden}
@@ -764,8 +763,7 @@ details[open]>summary .files-tree-chevron{transform:rotate(90deg)}
 .account-menu[hidden]{display:none;pointer-events:none;opacity:0;transform:translateY(4px) scale(.98)}
 @starting-style{.sidebar-search-panel:not([hidden]){opacity:0;transform:translateY(-4px) scale(.98)}.account-menu:not([hidden]){opacity:0;transform:translateY(4px) scale(.98)}}
 .account-menu-identity{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:9px;padding:7px}
-.account-menu-identity>.account-menu-avatar{width:30px;height:30px;min-width:30px}
-.account-menu-identity>.account-menu-avatar img{width:30px;height:30px}
+.account-menu-identity>.account-avatar{width:30px;height:30px;min-width:30px}
 .account-menu-identity>span:last-child{min-width:0;display:flex;flex-direction:column}
 .account-menu-identity strong,.account-menu-identity small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .account-menu-identity strong{font-size:12px;font-weight:560;color:var(--app-text)}
@@ -826,7 +824,6 @@ body.settings-open{--settings-sidebar-w:275px}
 .settings-toggle-row input:focus-visible+.settings-switch{outline:2px solid color-mix(in srgb,var(--app-text) 42%,transparent);outline-offset:2px}
 .settings-account-identity{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--app-border-default);border-radius:10px;background:var(--app-fog)}
 .settings-account-identity>.account-avatar{width:36px;height:36px;min-width:36px}
-.settings-account-identity>.account-avatar img{width:36px;height:36px}
 .settings-account-identity>span:last-child{display:flex;flex-direction:column}
 .settings-account-identity strong{font-size:13px;font-weight:560}
 .settings-account-identity small{color:var(--app-text-tertiary);font-size:11px}

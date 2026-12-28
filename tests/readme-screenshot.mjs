@@ -17,7 +17,7 @@ const demo = {
       '- Added a regression test for an empty export.',
       '- Ran `bun test src/reports/export.test.ts` — all 6 tests passed.',
     ].join('\n'),
-    account: 'Demo workspace',
+    dotMessages: ['Can you summarize the CSV change?', 'Empty exports now keep their column headers. The regression test covers the empty date range.'],
   },
   ru: {
     file: 'overview.ru.png',
@@ -31,7 +31,7 @@ const demo = {
       '- Добавил тест для выгрузки без строк.',
       '- Запустил `bun test src/reports/export.test.ts` — все 6 тестов прошли.',
     ].join('\n'),
-    account: 'Демо-профиль',
+    dotMessages: ['Что поменялось в выгрузке CSV?', 'В пустой выгрузке теперь остаются заголовки столбцов. Добавлен тест на случай, когда за выбранные даты нет событий.'],
   },
 };
 
@@ -131,11 +131,26 @@ async function capture(browser, locale, copy) {
       socket.send(JSON.stringify({ type: 'bridge/status', status: 'connected' }));
     });
     await page.route('**/api/account', route => route.fulfill({
-      json: { type: 'chatgpt', displayName: copy.account, initials: 'D' },
+      json: { type: 'chatgpt', planType: 'plus' },
     }));
     await page.route('**/api/workspace/context?*', route => route.fulfill({
       json: { cwd, project: 'field-notes', branch: 'main', environment: 'Local' },
     }));
+    await page.route('**/api/dots', route => {
+      const { action } = route.request().postDataJSON();
+      const responses = {
+        list: { owner: 'demo', dots: [{ id: 'orion', name: 'Orion', primary: true }] },
+        open: { key: 'demo-orion', personal: true },
+        history: { activity: 'idle', messages: copy.dotMessages.map((text, index) => ({
+          id: 'demo-message-' + index,
+          text,
+          mine: index === 0,
+          createdAt: new Date((now - (2 - index) * 60) * 1000).toISOString(),
+        })) },
+        read: { ok: true },
+      };
+      return route.fulfill({ json: responses[action] ?? {}, status: action in responses ? 200 : 400 });
+    });
     await page.goto(process.env.CODEX_WEBUI_TEST_URL || 'http://127.0.0.1:8899');
 
     const project = page.locator('.sidebar-project-row').filter({ hasText: /^field-notes$/ });
@@ -150,9 +165,12 @@ async function capture(browser, locale, copy) {
       threadId: thread.id,
       tokenUsage: { modelContextWindow: 200000, total: { totalTokens: 18400 }, last: { totalTokens: 15600 } },
     });
-    await page.locator('#toggleSidePanel').click();
-    await page.locator('[data-side-panel-action="review"]').click();
-    await page.locator('.review-file').filter({ hasText: testPath }).waitFor();
+    await page.locator('#openDots').click();
+    const dot = page.locator('#dotsDialog');
+    await dot.getByText('Orion', { exact: true }).click();
+    await dot.getByText(copy.dotMessages[1], { exact: true }).waitFor();
+    await dot.locator('.dots-dock').click();
+    await page.locator('#dotsDialog.dots-docked').waitFor();
     await page.locator('#contextUsage').waitFor();
     await page.locator('.lx-limit').first().waitFor();
     await page.mouse.move(1438, 748);

@@ -48,12 +48,7 @@ import {
   verifyStoredPassword,
 } from "./server-security.js";
 import { loadStoredPassword, passwordStorePath, saveStoredPassword, type StoredPassword } from "./password-store.js";
-import {
-  createAccountIdentityLoader,
-  fetchProfileAvatar,
-  resolveAccountIdentity,
-  toPublicAccountIdentity,
-} from "./profile-service.js";
+import { buildAccountIdentity, createAccountIdentityLoader } from "./profile-service.js";
 
 let codexVersion: string | null = null;
 const host = process.env.HOST || "127.0.0.1";
@@ -118,7 +113,7 @@ let restartTimer: ReturnType<typeof setTimeout> | null = null;
 let httpClosed = false;
 const accountLoader = createAccountIdentityLoader(async (refresh) => {
   const account = await request("account/read", { refreshToken: refresh });
-  return resolveAccountIdentity(account);
+  return buildAccountIdentity(account);
 });
 
 function startCodex() {
@@ -1059,44 +1054,21 @@ const server = createServer(async (req, res) => {
     }
     return;
   }
-  if (url.pathname === "/api/account" || url.pathname === "/api/account/avatar") {
+  if (url.pathname === "/api/account") {
     const fetchSite = req.headers["sec-fetch-site"];
     if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
-      res.writeHead(403, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-      res.end(JSON.stringify({ error: "Account identity requires a same-origin request" }));
+      sendAuthError(res, 403, "Account status requires a same-origin request");
       return;
     }
+    let account;
     try {
-      const account = await accountLoader.get(url.searchParams.get("refresh") === "1");
-      if (url.pathname === "/api/account") {
-        res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
-        res.end(JSON.stringify(toPublicAccountIdentity(account)));
-        return;
-      }
-      if (!account.imageUrl) {
-        res.writeHead(404, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-        res.end(JSON.stringify({ error: "No profile avatar" }));
-        return;
-      }
-      const avatar = await fetchProfileAvatar(account.imageUrl);
-      res.writeHead(200, {
-        "content-type": avatar.contentType,
-        "content-length": String(avatar.body.byteLength),
-        "cache-control": "private, no-store",
-        "cross-origin-resource-policy": "same-origin",
-        "x-content-type-options": "nosniff",
-      });
-      res.end(avatar.body);
+      account = await accountLoader.get(url.searchParams.get("refresh") === "1");
     } catch (error) {
       console.warn("[codex-webui] account request failed:", error instanceof Error ? error.message : String(error));
-      if (url.pathname === "/api/account/avatar") {
-        res.writeHead(502, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-        res.end(JSON.stringify({ error: "Profile avatar unavailable" }));
-        return;
-      }
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-      res.end(JSON.stringify(toPublicAccountIdentity(await resolveAccountIdentity({ account: null, requiresOpenaiAuth: true }))));
+      account = buildAccountIdentity();
     }
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    res.end(JSON.stringify(account));
     return;
   }
   if (url.pathname === "/api/folders") {
