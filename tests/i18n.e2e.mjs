@@ -52,7 +52,7 @@ const english=await page.evaluate(()=>({
   language:document.querySelector('#languageSelect')?.value,
   effort:document.querySelector('#effortLabel')?.textContent.trim(),
   openSchedule:document.querySelector('#sidebar [data-lx-schedule]')?.textContent.trim(),
-  sendNow:document.querySelector('#sendNowButton')?.textContent.trim(),
+  queueMessage:document.querySelector('#queueMessageButton')?.textContent.trim(),
   goal:document.querySelector('#goalTitle')?.textContent.trim(),
   content:document.querySelector('#i18nContentProbe')?.textContent,
 }));
@@ -80,6 +80,6 @@ await browser.close();
 if(
   errors.length||
   chinese.lang!=='zh-CN'||chinese.preference!=='zh-CN'||chinese.newChat!=='新对话'||chinese.threadTitle!=='新任务'||chinese.settings!=='设置'||chinese.page!=='外观'||chinese.language!=='zh-CN'||chinese.systemOption!=='跟随系统'||chinese.effort!=='低'||chinese.content!=='Settings Running command'||
-  english.lang!=='en'||english.preference!=='en'||english.newChat!=='New chat'||english.threadTitle!=='New task'||english.page!=='Appearance'||english.language!=='en'||english.effort!=='Low'||english.openSchedule!=='Schedule'||english.sendNow!=='Send now'||english.goal!=='Chat goal'||english.content!=='Settings Running command'||
+  english.lang!=='en'||english.preference!=='en'||english.newChat!=='New chat'||english.threadTitle!=='New task'||english.page!=='Appearance'||english.language!=='en'||english.effort!=='Low'||english.openSchedule!=='Schedule'||english.queueMessage!=='Queue message'||english.goal!=='Chat goal'||english.content!=='Settings Running command'||
   persisted.lang!=='zh-CN'||persisted.preference!=='zh-CN'||persisted.language!=='zh-CN'||persisted.page!=='外观'
 )process.exit(1);

@@ -4,7 +4,6 @@ import {
   createAccountIdentityLoader,
   fetchProfileAvatar,
   isAllowedProfileAvatarUrl,
-  isLocalAccountRequest,
   toPublicAccountIdentity,
 } from "../profile-service.js";
 
@@ -41,15 +40,6 @@ describe("account profile security", () => {
       planType: "plus",
       initials: "PR",
     }).displayName).toBe("Profile");
-  });
-
-  test("allows account identity only for direct localhost requests", () => {
-    expect(isLocalAccountRequest("127.0.0.1", "127.0.0.1", "same-origin")).toBe(true);
-    expect(isLocalAccountRequest("::1", "localhost", "none")).toBe(true);
-    expect(isLocalAccountRequest("::ffff:127.0.0.1", "127.0.0.1")).toBe(true);
-    expect(isLocalAccountRequest("198.51.100.20", "127.0.0.1", "same-origin")).toBe(false);
-    expect(isLocalAccountRequest("127.0.0.1", "codex.example.com", "same-origin")).toBe(false);
-    expect(isLocalAccountRequest("127.0.0.1", "127.0.0.1", "cross-site")).toBe(false);
   });
 
   test("bounds public account strings from upstream data", () => {

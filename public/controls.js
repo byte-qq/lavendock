@@ -72,7 +72,7 @@ export function controls({desk,rpc, openSettings, refreshThreadList, state, titl
     const cwd=currentComposerCwd()||state.config.defaultCwd;
     const model=state.selectedModel;
     const run=async params=>{await rpc('host/schedules',params);reload()};
-    const form=node('form',null,'lx-form');
+    const form=node('form',null,'schedule-form');
     const text=node('textarea'); text.placeholder='What should Codex work on?';text.required=true;text.maxLength=12000;
     const date=node('input');date.type='datetime-local';date.required=true;
     const next=new Date(Date.now()+3600000);
@@ -80,10 +80,16 @@ export function controls({desk,rpc, openSettings, refreshThreadList, state, titl
     const repeat=node('select');
     repeat.append(new Option('Once','once'),new Option('Daily','daily'));
     const submit=node('button','Schedule task','lx-btn lx-primary');
-    const field=(title,input)=>{const label=node('label',title);label.append(input);form.append(label)};
-    form.append(node('small',zone+' · '+cwd+' · '+(model||'Choose a model in the chat')));
+    const field=(title,input)=>{
+      const label=node('label',null,'schedule-field');
+      label.append(node('span',title),input);
+      form.append(label);
+    };
+    form.append(node('small',zone+' · '+cwd+' · '+(model||'Choose a model in the chat'),'schedule-context'));
     field('Task',text);field('First run',date);field('Repeat',repeat);
-    form.append(node('small','Each run starts a new chat and uses your quota. Runs are read-only and ask for no approvals. If a one-time task is missed, it runs when the server comes back online.'),submit);
+    const footer=node('div',null,'schedule-actions');
+    footer.append(node('small','Each run starts a new chat and uses your quota. Runs are read-only and ask for no approvals. If a one-time task is missed, it runs when the server comes back online.'),submit);
+    form.append(footer);
     form.onsubmit=async e=>{
       e.preventDefault();submit.disabled=true;
       try{await run({action:'add',prompt:text.value,at:new Date(date.value).getTime(),zone,cwd,model,daily:repeat.value==='daily'})}

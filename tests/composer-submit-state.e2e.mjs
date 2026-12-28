@@ -6,8 +6,10 @@ const root=new URL('..',import.meta.url).pathname;
 async function freePort(){return await new Promise((resolve,reject)=>{const probe=createServer();probe.once('error',reject);probe.listen(0,'127.0.0.1',()=>{const address=probe.address();if(!address||typeof address==='string')return reject(new Error('Could not allocate composer test port'));probe.close(error=>error?reject(error):resolve(address.port))})})}
 async function waitFor(check,timeout=20_000){const started=Date.now();while(Date.now()-started<timeout){try{if(await check())return}catch{}await Bun.sleep(50)}throw new Error('Timed out waiting for composer test server')}
 
-const port=await freePort(),base=`http://127.0.0.1:${port}`;
-const server=Bun.spawn(['bun','run','server.ts'],{cwd:root,env:{...process.env,HOST:'127.0.0.1',PORT:String(port)},stdout:'ignore',stderr:'ignore'});
+const externalUrl=process.env.CODEX_WEBUI_TEST_URL;
+const port=externalUrl ? null : await freePort();
+const base=externalUrl || `http://127.0.0.1:${port}`;
+const server=externalUrl ? null : Bun.spawn(['bun','run','server.ts'],{cwd:root,env:{...process.env,HOST:'127.0.0.1',PORT:String(port)},stdout:'ignore',stderr:'ignore'});
 let browser;
 try{
   await waitFor(async()=>(await fetch(`${base}/api/health`)).ok);
@@ -80,7 +82,7 @@ try{
   await page.locator('#prompt').press('Shift+Enter');
   if(!(await page.locator('#prompt').inputValue()).includes('\n'))throw new Error('Shift+Enter should insert a newline');
   await setPrompt('Change direction while this task is running.');
-  await page.locator('#prompt').press('Control+Enter');
+  await page.locator('#prompt').press('Enter');
   await page.waitForTimeout(100);
   const afterSteer=await page.evaluate(()=>({input:document.querySelector('#prompt')?.value,mode:document.querySelector('#sendButton')?.dataset.submitMode,call:window.__composerRpcCalls.find(call=>call.method==='turn/steer')}));
   await page.click('#sendButton');
@@ -145,7 +147,7 @@ try{
     window.__mobileCallStart=window.__composerRpcCalls.length;
   });
   await setPrompt('Send this immediately from the phone.');
-  await page.getByRole('button',{name:'Send now',exact:true}).tap();
+  await page.getByRole('button',{name:'Send message',exact:true}).tap();
   await setPrompt('Queue this message from the phone.');
   await page.getByRole('button',{name:'Queue message',exact:true}).click();
   const mobileCalls=await page.evaluate(()=>window.__composerRpcCalls.slice(window.__mobileCallStart).filter(call=>
@@ -155,12 +157,12 @@ try{
      mobileCalls[1].params.params.input[0].text!=='Queue this message from the phone.'){
     throw new Error('Mobile send actions used the wrong RPCs: '+JSON.stringify(mobileCalls));
   }
-  if(await page.locator('#sendNowButton').isVisible())throw new Error('Send now should be hidden with an empty composer');
+  if(await page.locator('#queueMessageButton').isVisible())throw new Error('Queue message should be hidden with an empty composer');
   const result={stop,steer,afterSteer,interrupt,send,conflict,staleSteer,staleStop,crossThread,syncRace,uploadStop,uploadSteer,uploadInterrupt,uploadDone,uploadAborted,errors};
   console.log(JSON.stringify(result,null,2));
-  if(errors.length||stop.mode!=='stop'||stop.title!=='Stop'||stop.turnId!=='composer-turn'||!stop.stopped||!stop.square||steer.mode!=='steer'||steer.title!=='Queue message'||steer.stopped||!steer.arrow||afterSteer.input!==''||afterSteer.mode!=='stop'||afterSteer.call?.params?.threadId!=='composer-thread'||afterSteer.call?.params?.expectedTurnId!=='composer-turn'||afterSteer.call?.params?.input?.[0]?.text!=='Change direction while this task is running.'||interrupt.mode!=='stop'||interrupt.call?.params?.threadId!=='composer-thread'||interrupt.call?.params?.turnId!=='composer-turn'||send.mode!=='send'||send.title!=='Send message'||send.stopped||!send.arrow||conflict.input!=='Keep this message when the CLI owns the task.'||conflict.toast!=='This task is currently running in another Codex app or CLI. Close it there, then try again.'||conflict.activeId!=='external-thread'||JSON.stringify(conflict.calls)!==JSON.stringify(['thread/resume'])||conflict.mode!=='steer'||staleSteer.input!==''||staleSteer.mode!=='send'||staleSteer.turnId!==''||JSON.stringify(staleSteer.turnCalls)!==JSON.stringify(['turn/steer','turn/start'])||staleSteer.steerTurnId!=='stale-turn'||staleSteer.startText!=='Continue after the previous turn already finished.'||staleStop.mode!=='send'||staleStop.turnId!==''||staleStop.interruptTurnId!=='stale-stop-turn'||crossThread.input!==''||crossThread.originDraft!=='This belongs to the origin thread.'||crossThread.turnId!=='other-turn'||crossThread.mode!=='stop'||JSON.stringify(crossThread.turnCalls)!==JSON.stringify(['turn/steer'])||JSON.stringify(crossThread.steerThreadIds)!==JSON.stringify(['origin-thread'])||syncRace.input!==''||syncRace.turnId!=='sync-new-turn'||JSON.stringify(syncRace.steerIds)!==JSON.stringify(['sync-old-turn','sync-new-turn'])||syncRace.startCount!==0||uploadStop.mode!=='stop'||uploadStop.sendDisabled!==false||uploadStop.attachDisabled!==true||uploadSteer.mode!=='steer'||uploadSteer.sendDisabled!==true||uploadInterrupt.turnId!=='upload-turn'||uploadDone.prompt!==''||uploadDone.chip!=='shot.png'||uploadDone.sendDisabled!==false||uploadDone.attachDisabled!==false||uploadAborted.prompt!==''||uploadAborted.mode!=='send'||uploadAborted.sendDisabled!==false)process.exitCode=1;
+  if(errors.length||stop.mode!=='stop'||stop.title!=='Stop'||stop.turnId!=='composer-turn'||!stop.stopped||!stop.square||steer.mode!=='steer'||steer.title!=='Send message'||steer.stopped||!steer.arrow||afterSteer.input!==''||afterSteer.mode!=='stop'||afterSteer.call?.params?.threadId!=='composer-thread'||afterSteer.call?.params?.expectedTurnId!=='composer-turn'||afterSteer.call?.params?.input?.[0]?.text!=='Change direction while this task is running.'||interrupt.mode!=='stop'||interrupt.call?.params?.threadId!=='composer-thread'||interrupt.call?.params?.turnId!=='composer-turn'||send.mode!=='send'||send.title!=='Send message'||send.stopped||!send.arrow||conflict.input!=='Keep this message when the CLI owns the task.'||conflict.toast!=='This task is currently running in another Codex app or CLI. Close it there, then try again.'||conflict.activeId!=='external-thread'||JSON.stringify(conflict.calls)!==JSON.stringify(['thread/resume'])||conflict.mode!=='steer'||staleSteer.input!==''||staleSteer.mode!=='send'||staleSteer.turnId!==''||JSON.stringify(staleSteer.turnCalls)!==JSON.stringify(['turn/steer','turn/start'])||staleSteer.steerTurnId!=='stale-turn'||staleSteer.startText!=='Continue after the previous turn already finished.'||staleStop.mode!=='send'||staleStop.turnId!==''||staleStop.interruptTurnId!=='stale-stop-turn'||crossThread.input!==''||crossThread.originDraft!=='This belongs to the origin thread.'||crossThread.turnId!=='other-turn'||crossThread.mode!=='stop'||JSON.stringify(crossThread.turnCalls)!==JSON.stringify(['turn/steer'])||JSON.stringify(crossThread.steerThreadIds)!==JSON.stringify(['origin-thread'])||syncRace.input!==''||syncRace.turnId!=='sync-new-turn'||JSON.stringify(syncRace.steerIds)!==JSON.stringify(['sync-old-turn','sync-new-turn'])||syncRace.startCount!==0||uploadStop.mode!=='stop'||uploadStop.sendDisabled!==false||uploadStop.attachDisabled!==true||uploadSteer.mode!=='steer'||uploadSteer.sendDisabled!==true||uploadInterrupt.turnId!=='upload-turn'||uploadDone.prompt!==''||uploadDone.chip!=='shot.png'||uploadDone.sendDisabled!==false||uploadDone.attachDisabled!==false||uploadAborted.prompt!==''||uploadAborted.mode!=='send'||uploadAborted.sendDisabled!==false)process.exitCode=1;
 }finally{
   await browser?.close();
-  server.kill();
-  await server.exited;
+  server?.kill();
+  await server?.exited;
 }

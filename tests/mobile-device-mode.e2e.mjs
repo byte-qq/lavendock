@@ -115,7 +115,7 @@ if(!before.coarse||!before.mobileClass||before.backdrop||!before.toggle||!before
  ||Math.abs(after.x)>0.5||after.position!=='fixed'||!after.visible||!after.topElement||after.mainX!==0||after.scrollWidth>980
  ||narrow.scrollWidth>390||narrow.width!==275||narrow.mainX!==0
  ||afterNewTask.visible||afterNewTask.active!=='prompt'||afterNewTask.scrollWidth>390
- ||desktopSidebar.x!==0||desktopSidebar.width!==275||desktopSidebar.position!=='static'||desktopSidebar.mainX<274||desktopSidebar.scrollWidth>1280
+ ||desktopSidebar.x!==0||desktopSidebar.width!==250||desktopSidebar.position!=='static'||desktopSidebar.mainX<249||desktopSidebar.scrollWidth>1280
  ||!desktopAfterNewTask.visible
  ||desktopNarrow.scrollWidth>721||desktopNarrow.width<85||desktopNarrow.mainX<desktopNarrow.width-1
  ||desktopNarrowAfterNewTask.width<85)process.exit(1);

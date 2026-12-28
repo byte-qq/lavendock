@@ -104,18 +104,18 @@ try {
     window.fixture.tokens();
   });
   await prompt.fill('One more thing');
-  await page.locator('#sendNowButton').waitFor();
+  await page.locator('#queueMessageButton').waitFor();
   const alignment = await page.evaluate(() => {
     const rect = selector => document.querySelector(selector).getBoundingClientRect();
     const center = selector => { const box = rect(selector); return box.y + box.height / 2; };
     return {
-      centers: ['#lxCount', '#contextUsage svg', '#sendNowButton', '#sendButton'].map(center),
+      centers: ['#lxCount', '#contextUsage svg', '#queueMessageButton', '#sendButton'].map(center),
       menuGap: rect('#projectButton').top - rect('[data-lx-schedule]').bottom,
     };
   });
   assert.ok(Math.max(...alignment.centers) - Math.min(...alignment.centers) <= 1, JSON.stringify(alignment));
   assert.ok(alignment.menuGap <= 8, JSON.stringify(alignment));
-  await page.locator('#sendNowButton').click();
+  await page.locator('#sendButton').click();
   await chat.getByText('Result 4', { exact: true }).waitFor();
   await page.evaluate(() => window.fixture.completePartial());
   const last = await chat.locator('.user-message, .assistant-response > .message-text:not([hidden])')
@@ -126,10 +126,10 @@ try {
   const mobile = await page.evaluate(() => {
     const composer = document.querySelector('#composer').getBoundingClientRect();
     const send = document.querySelector('#sendButton').getBoundingClientRect();
-    const immediate = document.querySelector('#sendNowButton').getBoundingClientRect();
+    const queue = document.querySelector('#queueMessageButton').getBoundingClientRect();
     return {
-      insideComposer: immediate.left >= composer.left && send.right <= composer.right,
-      sameRow: immediate.top === send.top,
+      insideComposer: queue.left >= composer.left && send.right <= composer.right,
+      sameRow: queue.top === send.top,
     };
   });
   assert.deepEqual(mobile, { insideComposer: true, sameRow: true });

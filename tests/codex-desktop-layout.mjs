@@ -48,7 +48,7 @@ const valid=result.title?.includes('What can I help with in')
   &&result.folderDialog===1
   &&result.hasAccountName
   &&result.accountAvatar===1
-  &&result.sidebar.width===275
+  &&result.sidebar.width===250
   &&result.newTask.height===30
   &&result.search.width===32
   &&result.search.height===32

@@ -1,3 +1,5 @@
+import {createExecutor} from "./dot-executor";
+import {createDots, DotError} from "./dots-service";
 import {leziVersion as clientVersion} from "./package.json";
 import {createChromiumService} from "./chromium-service.js";
 import {createPreviewService} from "./preview-service.js";
@@ -49,7 +51,6 @@ import { loadStoredPassword, passwordStorePath, saveStoredPassword, type StoredP
 import {
   createAccountIdentityLoader,
   fetchProfileAvatar,
-  isLocalAccountRequest,
   resolveAccountIdentity,
   toPublicAccountIdentity,
 } from "./profile-service.js";
@@ -149,6 +150,7 @@ function startCodex() {
   child.stderr.on("data", (data) => console.error("[codex app-server]", String(data).trimEnd()));
   child.on("exit", (code, signal) => {
     connected = false;
+    executor.stop();
     removeApprovals(() => true);
     agents.disconnected();
     accountLoader.invalidate();
@@ -212,6 +214,7 @@ async function initialize() {
   const userAgent = typeof result?.userAgent === "string" ? result.userAgent : "";
   codexVersion = userAgent.match(/^[^/\s]+\/(\d+\.\d+\.\d+(?:[-+][\w.+-]+)?)(?:\s|$)/)?.[1] ?? null;
   connected = true;
+  executor.start();
   broadcast({ type: "bridge/status", status: "connected", info: result, codexVersion });
   void agents.reconcile().catch(() => console.error("Could not reconcile agent tasks"));
 }
@@ -240,6 +243,9 @@ const agents = createAgentTasks({
   },
   changed: () => broadcast({type: "codex/notification", payload: {method: "desktop/agents", params: {}}}),
 });
+const dotAuth = () => request("getAuthStatus", {includeToken:true, refreshToken:false});
+const dots = createDots(dotAuth);
+const executor = createExecutor(dotAuth);
 const drafts = createDraftStore(process.env.CODEX_HOME || resolve(homeDir, ".codex"));
 const preferences=createPreferences({home:process.env.CODEX_HOME||resolve(homeDir,'.codex'),broadcast});
 const jobs=scheduler({home:process.env.CODEX_HOME||resolve(homeDir,'.codex'),root:reviewRoots[0],request,ready:()=>connected&&!shuttingDown});
@@ -294,7 +300,11 @@ function handleCodex(message: any) {
       }
     }
     if (message.method === "project/changed" || message.method === "thread/project/updated") sidebarProjects.invalidate();
-    if (message.method === "account/updated") accountLoader.invalidate();
+    if (message.method === "account/updated") {
+      accountLoader.invalidate();
+      executor.stop();
+      if (connected && !shuttingDown && params.authMode === "chatgpt") executor.start();
+    }
     if (message.method === "turn/diff/updated") reviewDiffs.record(message.params || {});
     if (message.method === "item/fileChange/patchUpdated") recordFileChangeDiff(message.params || {});
     if (message.method === "item/completed" && message.params?.item?.type === "fileChange") {
@@ -634,6 +644,39 @@ const server = createServer(async (req, res) => {
   }
   if (!authenticated && !loginAssets.has(url.pathname)) {
     unauthorizedResponse(res);
+    return;
+  }
+  if (url.pathname === "/api/dots" || url.pathname === "/api/dots/upload") {
+    res.setHeader("cache-control", "no-store");
+    res.setHeader("content-type", "application/json");
+    try {
+      if (req.method !== "POST") throw new DotError(405);
+      if (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin") throw new DotError(403);
+      if (url.pathname.endsWith("/upload")) {
+        const meta = req.headers["x-dot-file"];
+        if (typeof meta!=="string" || req.headers["content-type"]!=="application/octet-stream") throw new DotError(415);
+        let info;
+        try { info = JSON.parse(decodeURIComponent(meta)); } catch { throw new DotError(400); }
+        if (typeof info?.name!=="string") throw new DotError(400);
+        const chunks:Buffer[] = [];
+        let size = 0;
+        for await (const chunk of req.iterator({destroyOnReturn:false})) {
+          size += chunk.length;
+          if (size>20*1024*1024) { req.resume(); throw new DotError(413); }
+          chunks.push(chunk);
+        }
+        const type = /^[\w.+-]+\/[\w.+-]+$/.test(info.type) ? info.type : "application/octet-stream";
+        const file = new File(chunks,info.name,{type});
+        res.end(JSON.stringify(await dots({action:"upload",owner:info.owner,key:info.key,file})));
+        return;
+      }
+      if (req.headers["content-type"]?.split(";")[0] !== "application/json") throw new DotError(415);
+      const input = await readJsonBody(req, 100000).catch(() => { throw new DotError(400); });
+      res.end(JSON.stringify(await dots(input)));
+    } catch (error) {
+      res.statusCode = error instanceof DotError ? error.status : 502;
+      res.end(JSON.stringify({error:"Dot request failed"}));
+    }
     return;
   }
   if (url.pathname === "/api/events") {
@@ -1017,10 +1060,10 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (url.pathname === "/api/account" || url.pathname === "/api/account/avatar") {
-    const proxied = Boolean(req.headers["x-forwarded-for"] || req.headers.forwarded || req.headers["x-real-ip"]);
-    if (proxied || !isLocalAccountRequest(req.socket.remoteAddress, req.headers.host, req.headers["sec-fetch-site"] as string | undefined)) {
+    const fetchSite = req.headers["sec-fetch-site"];
+    if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
       res.writeHead(403, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-      res.end(JSON.stringify({ error: "Account identity is available only on localhost" }));
+      res.end(JSON.stringify({ error: "Account identity requires a same-origin request" }));
       return;
     }
     try {
@@ -1039,7 +1082,8 @@ const server = createServer(async (req, res) => {
       res.writeHead(200, {
         "content-type": avatar.contentType,
         "content-length": String(avatar.body.byteLength),
-        "cache-control": "private, max-age=300",
+        "cache-control": "private, no-store",
+        "cross-origin-resource-policy": "same-origin",
         "x-content-type-options": "nosniff",
       });
       res.end(avatar.body);
@@ -1259,6 +1303,7 @@ server.listen(port, host, () => {
 function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
+  executor.stop();
   previewService?.close();
   connected = false;
   if (restartTimer) clearTimeout(restartTimer);

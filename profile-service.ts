@@ -67,18 +67,6 @@ export function isAllowedProfileAvatarUrl(value: string | null | undefined) {
   }
 }
 
-export function isLocalAccountRequest(remoteAddress: string | undefined, hostHeader: string | undefined, fetchSite?: string) {
-  const remote = (remoteAddress || "").replace(/^::ffff:/, "");
-  const remoteIsLoopback = remote === "127.0.0.1" || remote === "::1";
-  if (!remoteIsLoopback || !hostHeader || (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none")) return false;
-  try {
-    const hostname = new URL(`http://${hostHeader}`).hostname.replace(/^\[|\]$/g, "").toLowerCase();
-    return hostname === "127.0.0.1" || hostname === "::1" || hostname === "localhost";
-  } catch {
-    return false;
-  }
-}
-
 export async function fetchCodexProfile(options: FetchCodexProfileOptions = {}): Promise<CodexProfile | null> {
   const codexHome = process.env.CODEX_HOME || join(homedir(), ".codex");
   const authPath = options.authPath || process.env.CODEX_AUTH_PATH || join(codexHome, "auth.json");
