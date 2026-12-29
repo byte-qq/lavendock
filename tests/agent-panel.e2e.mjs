@@ -65,7 +65,12 @@ for await (const line of createInterface({input: process.stdin})) {
   let result = {};
   if (method === 'initialize') result = {codexHome: process.env.CODEX_HOME};
   if (method === 'thread/list') result = {data: [...threads.values()]};
-  if (method === 'model/list') result = {data: [{id: 'mock-model', model: 'mock-model', displayName: 'Mock model', supportedReasoningEfforts: []}]};
+  if (method === 'model/list') result = {data: [
+    {id: 'mock-model', model: 'mock-model', displayName: 'Mock model', isDefault: true,
+      supportedReasoningEfforts: [{reasoningEffort: 'low'}], defaultReasoningEffort: 'low'},
+    {id: 'review-model', model: 'review-model', displayName: 'Review model',
+      supportedReasoningEfforts: [{reasoningEffort: 'high'}], defaultReasoningEffort: 'high'},
+  ]};
   if (method === 'thread/start') {
     appendFileSync(process.env.TEST_AGENT_REQUESTS, JSON.stringify(params) + '\\n');
     const thread = {id: 'thread-' + ++next, cwd: params.cwd, turns: [], preview: '', status: {type: 'idle'}, modelProvider: 'test'};
@@ -74,6 +79,7 @@ for await (const line of createInterface({input: process.stdin})) {
     result = {thread};
   }
   if (method === 'turn/start') {
+    appendFileSync(join(fixture, 'turns.jsonl'), JSON.stringify(params) + '\\n');
     const thread = threads.get(params.threadId);
     const childId = thread.id + '-child';
     const turn = {id: thread.id + '-turn', status: 'inProgress', items: [{id: thread.id + '-spawn', type: 'collabAgentToolCall', tool: 'spawnAgent',
@@ -123,18 +129,24 @@ for await (const line of createInterface({input: process.stdin})) {
   browser = await chromium.launch(launchOptions());
   const page = await browser.newPage({viewport: {width: 1280, height: 900}});
   await page.addInitScript(() => {
-    if (window === window.top) localStorage.setItem('codex-webui-locale', 'en');
+    if (window === window.top) {
+      localStorage.setItem('codex-webui-locale', 'en');
+      localStorage.setItem('codex-webui-permission-full-access', 'true');
+    }
   });
   page.on('pageerror', error => console.error(error.message));
   await page.goto(base);
   await page.locator('#openAgentPanel').click();
   await page.locator('#agentProfileName').fill('Review');
   await page.locator('#agentInstructions').fill('Review the code.');
-  await page.locator('#agentProfileModel').selectOption({label: 'Mock model'});
+  await page.locator('#agentProfileModel').selectOption({label: 'Review model'});
   await page.locator('#saveAgentProfile').click();
   await page.locator('#agentMessage').filter({hasText: 'Agent profile saved'}).waitFor();
   await page.locator('#agentTaskProfile option').filter({hasText: 'Review'}).waitFor({state: 'attached'});
+  assert.equal(await page.locator('#agentTaskEffort').inputValue(), 'low');
   await page.locator('#agentTaskProfile').selectOption({label: 'Review'});
+  assert.equal(await page.locator('#agentTaskEffort').inputValue(), '');
+  await page.locator('#agentTaskEffort').selectOption('high');
 
   async function start(label) {
     await page.locator('#agentPrompt').fill(label);
@@ -145,10 +157,17 @@ for await (const line of createInterface({input: process.stdin})) {
   }
 
   const first = await start('First isolated task');
+  await page.locator('#agentTaskPermissions').selectOption('full-access');
+  page.once('dialog', dialog => dialog.accept());
   const second = await start('Second isolated task');
   const requests = (await readFile(join(fixture, 'requests.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
   assert.equal(requests.length, 2);
-  assert.ok(requests.every(params => params.model === 'mock-model' && params.developerInstructions === 'Review the code.'));
+  assert.ok(requests.every(params => params.model === 'review-model' && params.developerInstructions === 'Review the code.'));
+  assert.deepEqual(requests.map(params => params.sandbox), ['workspace-write', 'danger-full-access']);
+  const turns = (await readFile(join(fixture, 'turns.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(turns.map(params => params.effort), ['high', 'high']);
+  assert.deepEqual(turns.map(params => params.sandboxPolicy.type), ['workspaceWrite', 'dangerFullAccess']);
+  assert.equal(await page.evaluate(() => window.__codexWebuiDebug.state.permissionMode), 'default');
   const agentDialog = page.locator('#agentDialog');
   async function sendControl(data) {
     await writeFile(join(fixture, 'control.tmp'), JSON.stringify(data));
@@ -254,13 +273,41 @@ for await (const line of createInterface({input: process.stdin})) {
   assert.equal(await unknown.getByRole('button', {name: 'Stop task'}).count(), 0);
   assert.equal(await second.locator('.agent-task-status').textContent(), 'Running');
   assert.equal((await readFile(join(fixture, 'requests.jsonl'), 'utf8')).trim().split('\n').length, 4);
+  await page.locator('#closeAgentPanel').click();
+  await page.evaluate(() => window.__codexWebuiDebug.openSettings('schedule'));
+  const schedule = page.locator('.schedule-form');
+  await schedule.getByLabel('Task', {exact: true}).fill('Scheduled review');
+  const scheduleEffort = schedule.getByLabel('Reasoning effort');
+  const schedulePermissions = schedule.getByLabel('Permissions');
+  assert.equal(await scheduleEffort.inputValue(), '');
+  assert.equal(await schedulePermissions.inputValue(), 'read-only');
+  await scheduleEffort.selectOption('low');
+  await schedulePermissions.selectOption('workspace-write');
+  await schedule.getByRole('button', {name: 'Schedule task'}).click();
+  const scheduled = page.locator('.lx-row').filter({hasText: 'Scheduled review'});
+  await scheduled.getByText('Workspace write', {exact: false}).waitFor();
+  const saved = JSON.parse(await readFile(join(profile, 'lezi-schedules.json'), 'utf8'));
+  assert.equal(saved[0].effort, 'low');
+  assert.equal(saved[0].access, 'workspace-write');
   await page.setViewportSize({width: 390, height: 844});
+  assert.equal(await scheduleEffort.isVisible(), true);
+  assert.equal(await schedulePermissions.isVisible(), true);
+  assert.equal(await schedule.evaluate(form => form.scrollWidth <= form.clientWidth + 1), true);
+  await page.evaluate(() => window.__codexWebuiDebug.closeSettings());
+  await page.locator('#settingsDialog').waitFor({state: 'hidden'});
+  const sidebarToggle = page.locator('#toggleSidebar');
+  if (await sidebarToggle.isVisible() && await sidebarToggle.getAttribute('aria-expanded') === 'false') {
+    await sidebarToggle.click();
+  }
+  await page.locator('#openAgentPanel').click();
+  assert.equal(await page.locator('#agentTaskEffort').isVisible(), true);
+  assert.equal(await page.locator('#agentTaskPermissions').isVisible(), true);
   const fits = await page.locator('#agentDialog').evaluate(dialog => {
     const bounds = dialog.getBoundingClientRect();
     return bounds.left >= 0 && bounds.right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth + 1;
   });
   assert.equal(fits, true);
-  console.log('Agent tasks: parallel launch, approval navigation and cancellation, reconnect, delegation, profiles, settings and narrow layout passed.');
+  console.log('Agent tasks and scheduling: effort, permissions, approvals, reconnect, profiles, and narrow layouts passed.');
 } finally {
   await browser?.close();
   server?.kill();

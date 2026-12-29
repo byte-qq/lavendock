@@ -1,3 +1,9 @@
+import {effortLabel, fillTaskEfforts} from './task-effort.js';
+
+const scheduleAccessLabels = {
+  'read-only': 'Read-only', 'workspace-write': 'Workspace write', 'danger-full-access': 'Full access',
+};
+
 export function controls({desk,rpc, openSettings, refreshThreadList, state, titleOf, startNewTask, renderThreads, renderHeader, deleteThread, currentComposerCwd, toast, openThread, closeSettings, i18n}) {
   const t=(message,values)=>i18n.t(message,values);
   const node=(tag,text,cls)=>{
@@ -79,6 +85,12 @@ export function controls({desk,rpc, openSettings, refreshThreadList, state, titl
     date.value=new Date(next.getTime()-next.getTimezoneOffset()*60000).toISOString().slice(0,16);
     const repeat=node('select');
     repeat.append(new Option('Once','once'),new Option('Daily','daily'));
+    const effort=node('select');
+    fillTaskEfforts(effort,state.models.find(entry=>entry.model===model));
+    const access=node('select');
+    for (const [mode,label] of Object.entries(scheduleAccessLabels)) {
+      if (mode!=='danger-full-access' || state.permissionVisibility.fullAccess) access.add(new Option(label,mode));
+    }
     const submit=node('button','Schedule task','lx-btn lx-primary');
     const field=(title,input)=>{
       const label=node('label',null,'schedule-field');
@@ -87,12 +99,16 @@ export function controls({desk,rpc, openSettings, refreshThreadList, state, titl
     };
     form.append(node('small',zone+' · '+cwd+' · '+(model||'Choose a model in the chat'),'schedule-context'));
     field('Task',text);field('First run',date);field('Repeat',repeat);
+    field('Reasoning effort',effort);field('Permissions',access);
     const footer=node('div',null,'schedule-actions');
-    footer.append(node('small','Each run starts a new chat and uses your quota. Runs are read-only and ask for no approvals. If a one-time task is missed, it runs when the server comes back online.'),submit);
+    footer.append(node('small','Each run starts a new chat, uses your quota, and runs without approval prompts. If a one-time task is missed, it runs when the server comes back online.'),submit);
     form.append(footer);
     form.onsubmit=async e=>{
-      e.preventDefault();submit.disabled=true;
-      try{await run({action:'add',prompt:text.value,at:new Date(date.value).getTime(),zone,cwd,model,daily:repeat.value==='daily'})}
+      e.preventDefault();
+      if (access.value==='danger-full-access' && !confirm(t('Schedule this task with unrestricted access to files and the internet?'))) return;
+      submit.disabled=true;
+      try{await run({action:'add',prompt:text.value,at:new Date(date.value).getTime(),zone,cwd,model,
+        daily:repeat.value==='daily',effort:effort.value,access:access.value})}
       catch(err){toast(err.message)}finally{submit.disabled=false}
     };
     box.append(form);
@@ -100,7 +116,9 @@ export function controls({desk,rpc, openSettings, refreshThreadList, state, titl
     for(const job of jobs){
       const ended=!job.daily&&job.last;
       const date=new Date(job.at).toLocaleString(i18n.locale,{timeZone:job.zone,dateStyle:job.daily?undefined:'short',timeStyle:'short'});
-      const desc=[t(job.daily?'Daily':'Once'),date,job.zone,job.model,job.cwd,!ended&&!job.enabled?t('Paused'):'',job.status,job.last?new Date(job.last).toLocaleString(i18n.locale):''].filter(Boolean).join(' · ');
+      const desc=[t(job.daily?'Daily':'Once'),date,job.zone,job.model,t(effortLabel(job.effort)),
+        t(scheduleAccessLabels[job.access ?? 'read-only']),job.cwd,!ended&&!job.enabled?t('Paused'):'',
+        job.status,job.last?new Date(job.last).toLocaleString(i18n.locale):''].filter(Boolean).join(' · ');
       const actions=[];
       if(job.threadId)actions.push(button('Chat',()=>{closeSettings();return openThread(job.threadId)}));
       if(!ended)actions.push(button(job.enabled?'Pause':'Enable',()=>run({action:'toggle',id:job.id})));

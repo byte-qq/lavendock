@@ -183,6 +183,7 @@ export function createAgentTasks({home, request, projectDirectory, editFile, cha
     const cwd = projectDirectory(params.cwd);
     const prompt = field(params.prompt, 32000, 'task');
     const model = profile?.model || field(params.model ?? '', 200, 'model', true);
+    const effort = field(params.effort ?? '', 32, 'reasoning effort', true);
     const task = {id: params.id, prompt, cwd, model, profile: profile?.name || '', createdAt: Date.now(), status: 'starting'};
     data.tasks.unshift(task);
     write(data);
@@ -206,7 +207,7 @@ export function createAgentTasks({home, request, projectDirectory, editFile, cha
         approvalPolicy: turnPolicy.approvalPolicy,
         approvalsReviewer: turnPolicy.approvalsReviewer,
         sandboxPolicy: turnPolicy.sandboxPolicy,
-        threadId, input: [{type: 'text', text: prompt, text_elements: []}],
+        threadId, effort: effort || undefined, input: [{type: 'text', text: prompt, text_elements: []}],
       });
       const current = read().tasks.find(row => row.id === task.id);
       if (terminalStatuses.has(current.status)) return current;

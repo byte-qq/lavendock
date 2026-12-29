@@ -2,6 +2,13 @@ import {existsSync, readFileSync, writeFileSync, renameSync, realpathSync, statS
 import {join, relative, isAbsolute} from 'node:path';
 import {randomUUID} from 'node:crypto';
 
+const schedulePermissions = new Map([
+  ['read-only', () => ({type:'readOnly',networkAccess:false})],
+  ['workspace-write', cwd => ({type:'workspaceWrite',writableRoots:[cwd],networkAccess:false,
+    excludeTmpdirEnvVar:true,excludeSlashTmp:true})],
+  ['danger-full-access', () => ({type:'dangerFullAccess'})],
+]);
+
 export function scheduler({home, root, request, ready}) {
   const file = join(home, 'lezi-schedules.json');
   const read = () => existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
@@ -25,13 +32,16 @@ export function scheduler({home, root, request, ready}) {
     const jobs=read();
     if (p.action==='list') return jobs;
     if (p.action==='add') {
-      const {at,daily,zone,model,prompt}=p;
+      const {at,daily,zone,model,prompt,effort='',access='read-only'}=p;
       if(jobs.length>=100 || typeof prompt!=='string' || !prompt.trim() || prompt.length>12000 ||
          typeof model!=='string' || !model || model.length>200 || typeof zone!=='string' ||
          typeof daily!=='boolean' || !Number.isSafeInteger(at) || at<=Date.now() || at>8640000000000000)
         throw Error('Проверь время, модель и текст задачи');
       new Intl.DateTimeFormat('en',{timeZone:zone});
-      jobs.push({id:randomUUID(),at,daily,zone,model,prompt:prompt.trim(),cwd:folder(p.cwd),enabled:true});
+      if (typeof effort !== 'string' || (effort && !/^[a-z][a-z0-9_-]{0,31}$/.test(effort)))
+        throw Error('Некорректная глубина рассуждений');
+      if (!schedulePermissions.has(access)) throw Error('Некорректный режим доступа');
+      jobs.push({id:randomUUID(),at,daily,zone,model,effort,access,prompt:prompt.trim(),cwd:folder(p.cwd),enabled:true});
     } else {
       const i=jobs.findIndex(j=>j.id===p.id);
       if(i<0) throw Error('Задача не найдена');
@@ -64,11 +74,14 @@ export function scheduler({home, root, request, ready}) {
         // Claim before sending so a restart cannot repeat a billed turn.
         update(id,{last:now,enabled:job.daily,status:'Запуск',threadId:null});
         try {
-          const {thread}=await request('thread/start',{cwd:folder(job.cwd),model:job.model,
-            sandbox:'read-only',approvalPolicy:'never'});
+          const cwd=folder(job.cwd);
+          const access=job.access ?? 'read-only';
+          const sandboxPolicy=schedulePermissions.get(access)(cwd);
+          const {thread}=await request('thread/start',{cwd,model:job.model,
+            sandbox:access,approvalPolicy:'never'});
           update(id,{threadId:thread.id,status:'В работе'});
           await request('turn/start',{threadId:thread.id,input:[{type:'text',text:job.prompt,text_elements:[]}],
-            approvalPolicy:'never',sandboxPolicy:{type:'readOnly',networkAccess:false}});
+            effort:job.effort || undefined,approvalPolicy:'never',sandboxPolicy});
         } catch {update(id,{status:'Ошибка запуска'});}
       }
     } finally {busy=false;}

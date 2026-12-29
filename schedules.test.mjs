@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {scheduler} from './schedules.js';
@@ -19,7 +19,9 @@ function setup(t,daily=false){
 }
 
 test('restart and simultaneous ticks cannot duplicate a one-off turn',async t=>{
-  const {jobs,at,start,calls}=setup(t);
+  const {jobs,at,start,calls,opts}=setup(t);
+  const [{effort,access,...legacyJob}]=jobs.manage({action:'list'});
+  writeFileSync(join(opts.cwd,'lezi-schedules.json'),JSON.stringify([legacyJob]));
   await jobs.tick(at-1);
   assert.equal(calls.length,0);
   await Promise.all([jobs.tick(at),jobs.tick(at)]);
@@ -27,8 +29,24 @@ test('restart and simultaneous ticks cannot duplicate a one-off turn',async t=>{
   assert.deepEqual(calls.map(x=>x.method),['thread/start','turn/start']);
   assert.equal(calls[0].params.sandbox,'read-only');
   assert.equal(calls[1].params.sandboxPolicy.type,'readOnly');
+  assert.equal(calls[1].params.effort,undefined);
   jobs.completed({threadId:'test',turn:{status:'completed'}});
   assert.equal(start().manage({action:'list'})[0].status,'Готово');
+});
+test('scheduled runs apply saved effort and access after restart',async t=>{
+  const {jobs,id,start,calls,opts}=setup(t);
+  jobs.manage({action:'remove',id});
+  jobs.manage({...opts,effort:'high',access:'workspace-write'});
+  jobs.manage({...opts,effort:'low',access:'danger-full-access'});
+  await start().tick(opts.at);
+  assert.equal(calls[0].params.sandbox,'workspace-write');
+  assert.deepEqual(calls[1].params.sandboxPolicy,{type:'workspaceWrite',writableRoots:[opts.cwd],
+    networkAccess:false,excludeTmpdirEnvVar:true,excludeSlashTmp:true});
+  assert.equal(calls[1].params.effort,'high');
+  assert.equal(calls[2].params.sandbox,'danger-full-access');
+  assert.deepEqual(calls[3].params.sandboxPolicy,{type:'dangerFullAccess'});
+  assert.equal(calls[3].params.effort,'low');
+  assert.ok(calls.every(({params})=>params.approvalPolicy==='never'));
 });
 test('daily repeats once per local date and respects pause and deletion',async t=>{
   const {jobs,id,at,calls}=setup(t,true);
@@ -42,6 +60,6 @@ test('daily repeats once per local date and respects pause and deletion',async t
 });
 test('rejects invalid times, unknown zones and external directories',t=>{
   const {jobs,opts}=setup(t);
-  for(const patch of [{at:1},{zone:'invalid'},{cwd:dirname(opts.cwd)}])
+  for(const patch of [{at:1},{zone:'invalid'},{cwd:dirname(opts.cwd)},{access:'on-request'},{effort:{value:'high'}}])
     assert.throws(()=>jobs.manage({...opts,...patch}));
 });

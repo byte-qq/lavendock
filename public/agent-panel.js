@@ -1,7 +1,14 @@
-export function createAgentPanel({rpc, state, currentCwd, threadPolicy, turnPolicy, openThread, openApproval, t}) {
+import {fillTaskEfforts} from './task-effort.js';
+
+export function createAgentPanel({
+  rpc, state, currentCwd, threadPolicy, turnPolicy, availablePermissions, currentPermission,
+  currentEffort, openThread, openApproval, t,
+}) {
   const $ = id => document.getElementById(id);
   const dialog = $('agentDialog');
   const profileChoice = $('agentTaskProfile');
+  const effortChoice = $('agentTaskEffort');
+  const permissionChoice = $('agentTaskPermissions');
   const profilesField = $('agentProfileChoice');
   const taskList = $('agentTasks');
   const fileForm = $('agentFileForm');
@@ -62,6 +69,23 @@ export function createAgentPanel({rpc, state, currentCwd, threadPolicy, turnPoli
     }
     setOptions($('agentProfileModel'), options, 'Use current model');
     $('agentProfileModel').value = profile?.model || '';
+  }
+
+  function taskModel() {
+    return profiles.find(row => row.id === profileChoice.value)?.model || state.selectedModel;
+  }
+
+  function fillEfforts(preferred) {
+    fillTaskEfforts(effortChoice, state.models.find(model => model.model === taskModel()), preferred);
+  }
+
+  function fillPermissions() {
+    permissionChoice.replaceChildren(...availablePermissions().map(permission => {
+      const option = new Option(permission.label, permission.mode);
+      if (permission.kind === 'profile') option.dataset.i18nIgnore = '';
+      return option;
+    }));
+    permissionChoice.value = currentPermission().mode;
   }
 
   function treeNode(task, child, path) {
@@ -167,6 +191,7 @@ export function createAgentPanel({rpc, state, currentCwd, threadPolicy, turnPoli
     tasks = result.tasks;
     const options = profiles.map(profile => [profile.id, profile.name]);
     setOptions(profileChoice, options, 'Use current settings');
+    fillEfforts(effortChoice.value);
     setOptions(profilesField, options, 'New profile');
     renderTasks();
   }
@@ -200,6 +225,8 @@ export function createAgentPanel({rpc, state, currentCwd, threadPolicy, turnPoli
   $('openAgentPanel').addEventListener('click', async event => {
     await run(event.currentTarget, async () => {
       $('agentProject').textContent = currentCwd() || t('Choose a project first');
+      fillEfforts(taskModel() === state.selectedModel ? currentEffort() : '');
+      fillPermissions();
       dialog.showModal();
       await refresh();
       fillProfile();
@@ -215,18 +242,23 @@ export function createAgentPanel({rpc, state, currentCwd, threadPolicy, turnPoli
     clearTimeout(timer);
   });
 
+  profileChoice.addEventListener('change', () => fillEfforts(effortChoice.value));
   $('agentTaskForm').addEventListener('submit', event => {
     event.preventDefault();
     void run(event.submitter || $('startAgentTask'), async () => {
       const cwd = currentCwd();
       if (!cwd) throw new Error(t('Choose a project first'));
+      const permission = availablePermissions().find(mode => mode.mode === permissionChoice.value);
+      if (!permission) throw new Error(t('Selected permissions are unavailable'));
+      if (permission.mode === 'full-access' && !confirm(t('Start this task with unrestricted access to files and the internet?'))) return;
       const input = $('agentPrompt');
       const prompt = input.value;
       const id = typeof crypto.randomUUID === 'function' ? crypto.randomUUID()
         : Array.from(crypto.getRandomValues(new Uint8Array(18)), byte => byte.toString(16).padStart(2, '0')).join('');
       await rpc('host/agents', {
         action: 'start', id, prompt, cwd, profileId: profileChoice.value,
-        model: state.selectedModel || '', threadPolicy: threadPolicy(), turnPolicy: turnPolicy(cwd),
+        model: state.selectedModel || '', effort: effortChoice.value || undefined,
+        threadPolicy: threadPolicy(permission), turnPolicy: turnPolicy(cwd, permission),
       });
       if (input.value === prompt) input.value = '';
       await refresh();
